@@ -83,6 +83,7 @@
 								<td>
 									<div class="font-semibold">{{ criterion.name }}</div>
 									<div class="text-xs opacity-60">{{ criterion.description }}</div>
+									{% if criterion.description_th %}<div class="text-xs opacity-60">{{ criterion.description_th }}</div>{% endif %}
 								</td>
 								<td>{{ criterion.max_score }}</td>
 							</tr>

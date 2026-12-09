@@ -95,3 +95,52 @@ class RubricCriterionLevelTest(unittest.TestCase):
     def test_rubric_grade_levels_constant(self):
         expected_levels = ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"]
         self.assertEqual(models.RUBRIC_GRADE_LEVELS, expected_levels)
+
+    def test_rubric_criterion_thai_level_explanations(self):
+        criterion = models.RubricCriterion(
+            name="Presentation Quality",
+            description="Evaluates content structure and delivery",
+            description_th="ประเมินโครงสร้างเนื้อหาและการนำเสนอ",
+            max_score=40,
+            level_explanations=[
+                models.RubricLevelExplanation(
+                    level="A", explanation="Excellent", explanation_th="ดีเยี่ยม"
+                ),
+                models.RubricLevelExplanation(level="B", explanation="Good"),
+            ],
+        )
+
+        self.assertEqual(criterion.get_level_explanation_th("A"), "ดีเยี่ยม")
+        self.assertEqual(criterion.get_level_explanation_th("B"), "")
+        self.assertEqual(criterion.get_level_explanation_th("W"), "")
+        self.assertEqual(
+            criterion.get_level_explanation_bilingual("A"), "Excellent\nดีเยี่ยม"
+        )
+        self.assertEqual(criterion.get_level_explanation_bilingual("B"), "Good")
+        self.assertEqual(criterion.get_level_explanation_bilingual("W"), "")
+        self.assertEqual(
+            criterion.get_level_explanations_th_dict(), {"A": "ดีเยี่ยม", "B": ""}
+        )
+
+    def test_snapshot_keeps_thai_text(self):
+        criterion = models.RubricCriterion(
+            name="Design",
+            description="Architecture",
+            description_th="สถาปัตยกรรม",
+            max_score=100,
+            level_explanations=[
+                models.RubricLevelExplanation(
+                    level="A", explanation="Clear", explanation_th="ชัดเจน"
+                )
+            ],
+        )
+        template = models.RubricTemplate(name="T", criteria=[criterion])
+
+        (snapshot,) = models.rubrics._snapshot_criteria(template)
+
+        self.assertEqual(snapshot.description_th, "สถาปัตยกรรม")
+        self.assertEqual(snapshot.get_level_explanation_th("A"), "ชัดเจน")
+        # The snapshot must not share embedded objects with the template.
+        self.assertIsNot(
+            snapshot.level_explanations[0], criterion.level_explanations[0]
+        )

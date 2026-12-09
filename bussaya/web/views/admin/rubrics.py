@@ -45,6 +45,7 @@ def create_or_edit(template_id):
         form.name.data = template.name
         form.class_type.data = template.class_type
         form.description.data = template.description
+        form.description_th.data = template.description_th
         form.curriculums.data = [str(c.id) for c in template.curriculums]
 
     if not form.validate_on_submit():
@@ -59,6 +60,7 @@ def create_or_edit(template_id):
     template.name = form.name.data
     template.class_type = form.class_type.data
     template.description = form.description.data
+    template.description_th = form.description_th.data
     template.curriculums = list(models.Curriculum.objects(id__in=form.curriculums.data))
     template.save()
 
@@ -79,21 +81,16 @@ def criteria(template_id):
         )
 
     clos = models.CLO.objects(id__in=form.clos.data)
-    level_explanations = []
-    for level, field_name in forms.rubrics.LEVEL_FIELD_MAP:
-        exp = getattr(form, field_name).data or ""
-        level_explanations.append(
-            models.RubricLevelExplanation(level=level, explanation=exp)
-        )
 
     template.criteria.append(
         models.RubricCriterion(
             name=form.name.data,
             description=form.description.data,
+            description_th=form.description_th.data,
             max_score=form.max_score.data,
             clos=list(clos),
             order=len(template.criteria),
-            level_explanations=level_explanations,
+            level_explanations=form.get_level_explanations(),
         )
     )
     template.save()
@@ -115,8 +112,7 @@ def edit_criterion(template_id, criterion_id):
 
     if request.method == "GET":
         form.clos.data = [str(clo.id) for clo in criterion.clos]
-        for level, field_name in forms.rubrics.LEVEL_FIELD_MAP:
-            getattr(form, field_name).data = criterion.get_level_explanation(level)
+        form.populate_level_explanations(criterion)
 
     if not form.validate_on_submit():
         return render_template(
@@ -129,16 +125,10 @@ def edit_criterion(template_id, criterion_id):
     clos = models.CLO.objects(id__in=form.clos.data)
     criterion.name = form.name.data
     criterion.description = form.description.data
+    criterion.description_th = form.description_th.data
     criterion.max_score = form.max_score.data
     criterion.clos = list(clos)
-
-    level_explanations = []
-    for level, field_name in forms.rubrics.LEVEL_FIELD_MAP:
-        exp = getattr(form, field_name).data or ""
-        level_explanations.append(
-            models.RubricLevelExplanation(level=level, explanation=exp)
-        )
-    criterion.level_explanations = level_explanations
+    criterion.level_explanations = form.get_level_explanations()
 
     template.save()
 

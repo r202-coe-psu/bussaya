@@ -1,0 +1,19 @@
+{% import '/base/html-renderer.html.j2' as renderer %}
+{{ renderer.render_field(form.name) }}
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+  {{ renderer.render_field(form.description) }}
+  {{ renderer.render_field(form.description_th) }}
+</div>
+{{ renderer.render_field(form.max_score) }}
+{{ renderer.render_field(form.clos) }}
+
+<div class="divider text-sm font-semibold">Grade Level Explanations (A, B+, B, C+, C, D+, D, E, I, W)</div>
+{% for level, field_en, field_th in form.level_field_pairs() %}
+  <div class="border rounded-box p-3 mb-3">
+    <div class="font-bold text-primary mb-2">Grade {{ level }}</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {{ renderer.render_field(field_en) }}
+      {{ renderer.render_field(field_th) }}
+    </div>
+  </div>
+{% endfor %}

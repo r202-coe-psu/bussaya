@@ -70,6 +70,7 @@
             <td class="font-semibold align-top min-w-[14rem] whitespace-normal">
               {{ criterion.name }}
               <div class="text-xs font-normal opacity-70">{{ criterion.description }}</div>
+              {% if criterion.description_th %}<div class="text-xs font-normal opacity-70">{{ criterion.description_th }}</div>{% endif %}
             </td>
             <td class="font-semibold align-top">{{ criterion.max_score }}</td>
             <td class="align-top min-w-[14rem]">
@@ -87,7 +88,7 @@
               </div>
             </td>
             {% for lvl in ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"] %}
-            <td class="align-top text-xs min-w-[10rem] whitespace-normal">{{ criterion.get_level_explanation(lvl) or '-' }}</td>
+            <td class="align-top text-xs min-w-[10rem] whitespace-normal">{{ criterion.get_level_explanation(lvl) or '-' }}{% if criterion.get_level_explanation_th(lvl) %}<div class="opacity-70 mt-1">{{ criterion.get_level_explanation_th(lvl) }}</div>{% endif %}</td>
             {% endfor %}
           </tr>
           {% endfor %}

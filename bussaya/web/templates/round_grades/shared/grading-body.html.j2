@@ -117,6 +117,7 @@
             <td class="font-semibold align-top min-w-[14rem] whitespace-normal">
               {{ criterion.name }}
               <div class="text-xs font-normal opacity-70">{{ criterion.description }}</div>
+              {% if criterion.description_th %}<div class="text-xs font-normal opacity-70">{{ criterion.description_th }}</div>{% endif %}
             </td>
             <td class="font-semibold align-top">{{ criterion.max_score }}</td>
             <td class="align-top min-w-[14rem]">
@@ -134,7 +135,7 @@
               </div>
             </td>
             {% for lvl in ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"] %}
-            <td class="align-top text-xs min-w-[10rem] whitespace-normal">{{ criterion.get_level_explanation(lvl) or '-' }}</td>
+            <td class="align-top text-xs min-w-[10rem] whitespace-normal">{{ criterion.get_level_explanation(lvl) or '-' }}{% if criterion.get_level_explanation_th(lvl) %}<div class="opacity-70 mt-1">{{ criterion.get_level_explanation_th(lvl) }}</div>{% endif %}</td>
             {% endfor %}
           </tr>
           {% endfor %}
@@ -383,11 +384,12 @@
                                       <div class="card-body">
                                         <h4 class="card-title text-xs font-bold">{{ criterion.name }} Level Explanations</h4>
                                         <p class="text-xs opacity-70 mb-1">{{ criterion.description }}</p>
+                                        {% if criterion.description_th %}<p class="text-xs opacity-70 mb-1">{{ criterion.description_th }}</p>{% endif %}
                                         <div class="space-y-1 text-xs max-h-48 overflow-y-auto">
                                           {% for lvl in ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"] %}
                                             <div>
                                               <span class="font-bold text-primary">{{ lvl }}:</span>
-                                              {{ criterion.get_level_explanation(lvl) or '-' }}
+                                              {{ criterion.get_level_explanation(lvl) or '-' }}{% if criterion.get_level_explanation_th(lvl) %}<div class="opacity-70 mt-1">{{ criterion.get_level_explanation_th(lvl) }}</div>{% endif %}
                                             </div>
                                           {% endfor %}
                                         </div>
@@ -400,16 +402,16 @@
                                           data-max-score="{{ criterion.max_score }}"
                                           onchange="onGradeLevelChange(this)">
                                     <option value="">Select Level</option>
-                                    <option value="A" data-ratio="1.0" title="{{ criterion.get_level_explanation('A') }}">A ({{ '%.2f'|format(criterion.max_score * 1.0) }})</option>
-                                    <option value="B+" data-ratio="0.875" title="{{ criterion.get_level_explanation('B+') }}">B+ ({{ '%.2f'|format(criterion.max_score * 0.875) }})</option>
-                                    <option value="B" data-ratio="0.75" title="{{ criterion.get_level_explanation('B') }}">B ({{ '%.2f'|format(criterion.max_score * 0.75) }})</option>
-                                    <option value="C+" data-ratio="0.625" title="{{ criterion.get_level_explanation('C+') }}">C+ ({{ '%.2f'|format(criterion.max_score * 0.625) }})</option>
-                                    <option value="C" data-ratio="0.50" title="{{ criterion.get_level_explanation('C') }}">C ({{ '%.2f'|format(criterion.max_score * 0.50) }})</option>
-                                    <option value="D+" data-ratio="0.375" title="{{ criterion.get_level_explanation('D+') }}">D+ ({{ '%.2f'|format(criterion.max_score * 0.375) }})</option>
-                                    <option value="D" data-ratio="0.25" title="{{ criterion.get_level_explanation('D') }}">D ({{ '%.2f'|format(criterion.max_score * 0.25) }})</option>
-                                    <option value="E" data-ratio="0.0" title="{{ criterion.get_level_explanation('E') }}">E ({{ '%.2f'|format(criterion.max_score * 0.0) }})</option>
-                                    <option value="I" data-ratio="0.0" title="{{ criterion.get_level_explanation('I') }}">I ({{ '%.2f'|format(criterion.max_score * 0.0) }})</option>
-                                    <option value="W" data-ratio="0.0" title="{{ criterion.get_level_explanation('W') }}">W ({{ '%.2f'|format(criterion.max_score * 0.0) }})</option>
+                                    <option value="A" data-ratio="1.0" title="{{ criterion.get_level_explanation_bilingual('A') }}">A ({{ '%.2f'|format(criterion.max_score * 1.0) }})</option>
+                                    <option value="B+" data-ratio="0.875" title="{{ criterion.get_level_explanation_bilingual('B+') }}">B+ ({{ '%.2f'|format(criterion.max_score * 0.875) }})</option>
+                                    <option value="B" data-ratio="0.75" title="{{ criterion.get_level_explanation_bilingual('B') }}">B ({{ '%.2f'|format(criterion.max_score * 0.75) }})</option>
+                                    <option value="C+" data-ratio="0.625" title="{{ criterion.get_level_explanation_bilingual('C+') }}">C+ ({{ '%.2f'|format(criterion.max_score * 0.625) }})</option>
+                                    <option value="C" data-ratio="0.50" title="{{ criterion.get_level_explanation_bilingual('C') }}">C ({{ '%.2f'|format(criterion.max_score * 0.50) }})</option>
+                                    <option value="D+" data-ratio="0.375" title="{{ criterion.get_level_explanation_bilingual('D+') }}">D+ ({{ '%.2f'|format(criterion.max_score * 0.375) }})</option>
+                                    <option value="D" data-ratio="0.25" title="{{ criterion.get_level_explanation_bilingual('D') }}">D ({{ '%.2f'|format(criterion.max_score * 0.25) }})</option>
+                                    <option value="E" data-ratio="0.0" title="{{ criterion.get_level_explanation_bilingual('E') }}">E ({{ '%.2f'|format(criterion.max_score * 0.0) }})</option>
+                                    <option value="I" data-ratio="0.0" title="{{ criterion.get_level_explanation_bilingual('I') }}">I ({{ '%.2f'|format(criterion.max_score * 0.0) }})</option>
+                                    <option value="W" data-ratio="0.0" title="{{ criterion.get_level_explanation_bilingual('W') }}">W ({{ '%.2f'|format(criterion.max_score * 0.0) }})</option>
                                   </select>
                                   {{ criterion_score.score(class_="input input-sm input-bordered w-20 text-center criterion-score-input", oninput="onScoreInputChange(this)", placeholder="Score") }}
                                 </div>

@@ -12,18 +12,18 @@ RUBRIC_GRADE_LEVELS = ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"]
 class RubricLevelExplanation(me.EmbeddedDocument):
     level = me.StringField(required=True)
     explanation = me.StringField(default="")
+    explanation_th = me.StringField(default="")
+
+    def copy(self):
+        return RubricLevelExplanation(
+            level=self.level,
+            explanation=self.explanation,
+            explanation_th=self.explanation_th,
+        )
 
 
-class RubricCriterion(me.EmbeddedDocument):
-    id = me.ObjectIdField(required=True, default=ObjectId)
-
-    name = me.StringField(required=True, max_length=255)
-    description = me.StringField(default="")
-    max_score = me.FloatField(required=True, default=0)
-    plos = me.ListField(me.ReferenceField("PLO", dbref=True))
-    clos = me.ListField(me.ReferenceField("CLO", dbref=True))
-    order = me.IntField(default=0)
-    level_explanations = me.EmbeddedDocumentListField(RubricLevelExplanation)
+class RubricCriterionMixin:
+    """Shared helpers for RubricCriterion and RubricCriterionSnapshot."""
 
     def get_level_explanation(self, level_name):
         for le in self.level_explanations:
@@ -31,8 +31,39 @@ class RubricCriterion(me.EmbeddedDocument):
                 return le.explanation
         return ""
 
+    def get_level_explanation_th(self, level_name):
+        for le in self.level_explanations:
+            if le.level == level_name:
+                return le.explanation_th or ""
+        return ""
+
+    def get_level_explanation_bilingual(self, level_name, separator="\n"):
+        """English and Thai explanations joined, skipping blanks. Meant for
+        plain-text contexts such as title tooltips."""
+        parts = [
+            self.get_level_explanation(level_name),
+            self.get_level_explanation_th(level_name),
+        ]
+        return separator.join(p for p in parts if p)
+
     def get_level_explanations_dict(self):
         return {le.level: le.explanation for le in self.level_explanations}
+
+    def get_level_explanations_th_dict(self):
+        return {le.level: le.explanation_th or "" for le in self.level_explanations}
+
+
+class RubricCriterion(RubricCriterionMixin, me.EmbeddedDocument):
+    id = me.ObjectIdField(required=True, default=ObjectId)
+
+    name = me.StringField(required=True, max_length=255)
+    description = me.StringField(default="")
+    description_th = me.StringField(default="")
+    max_score = me.FloatField(required=True, default=0)
+    plos = me.ListField(me.ReferenceField("PLO", dbref=True))
+    clos = me.ListField(me.ReferenceField("CLO", dbref=True))
+    order = me.IntField(default=0)
+    level_explanations = me.EmbeddedDocumentListField(RubricLevelExplanation)
 
 
 class RubricTemplate(me.Document):
@@ -44,6 +75,7 @@ class RubricTemplate(me.Document):
     )
     class_type = me.StringField(required=True, choices=TYPE_CHOICE)
     description = me.StringField(default="")
+    description_th = me.StringField(default="")
 
     status = me.StringField(
         required=True, default="draft", choices=RUBRIC_STATUS_CHOICES
@@ -89,20 +121,19 @@ class RubricTemplate(me.Document):
             curriculums=list(self.curriculums),
             class_type=self.class_type,
             description=self.description,
+            description_th=self.description_th,
             status="draft",
             version=self.version + 1,
             cloned_from=self,
             creator=creator or self.creator,
         )
         for criterion in self.criteria:
-            level_exps = [
-                RubricLevelExplanation(level=le.level, explanation=le.explanation)
-                for le in criterion.level_explanations
-            ]
+            level_exps = [le.copy() for le in criterion.level_explanations]
             clone.criteria.append(
                 RubricCriterion(
                     name=criterion.name,
                     description=criterion.description,
+                    description_th=criterion.description_th,
                     max_score=criterion.max_score,
                     plos=criterion.plos,
                     clos=criterion.clos,
@@ -120,25 +151,17 @@ class RubricTemplate(me.Document):
         ).first()
 
 
-class RubricCriterionSnapshot(me.EmbeddedDocument):
+class RubricCriterionSnapshot(RubricCriterionMixin, me.EmbeddedDocument):
     id = me.ObjectIdField(required=True, default=ObjectId)
 
     name = me.StringField(required=True, max_length=255)
     description = me.StringField(default="")
+    description_th = me.StringField(default="")
     max_score = me.FloatField(required=True, default=0)
     plos = me.ListField(me.ReferenceField("PLO", dbref=True))
     clos = me.ListField(me.ReferenceField("CLO", dbref=True))
     order = me.IntField(default=0)
     level_explanations = me.EmbeddedDocumentListField(RubricLevelExplanation)
-
-    def get_level_explanation(self, level_name):
-        for le in self.level_explanations:
-            if le.level == level_name:
-                return le.explanation
-        return ""
-
-    def get_level_explanations_dict(self):
-        return {le.level: le.explanation for le in self.level_explanations}
 
 
 class RoundGradeRubric(me.Document):
@@ -168,14 +191,12 @@ class RoundGradeRubric(me.Document):
 def _snapshot_criteria(template):
     criteria = []
     for criterion in template.get_sorted_criteria():
-        level_exps = [
-            RubricLevelExplanation(level=le.level, explanation=le.explanation)
-            for le in criterion.level_explanations
-        ]
+        level_exps = [le.copy() for le in criterion.level_explanations]
         criteria.append(
             RubricCriterionSnapshot(
                 name=criterion.name,
                 description=criterion.description,
+                description_th=criterion.description_th,
                 max_score=criterion.max_score,
                 plos=criterion.plos,
                 clos=criterion.clos,
