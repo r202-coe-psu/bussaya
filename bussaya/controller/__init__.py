@@ -20,6 +20,8 @@ import datetime
 import logging
 import asyncio
 
+import mongoengine as me
+
 from bussaya import models
 from bussaya.utils.mailer import Mailer
 
@@ -46,15 +48,36 @@ class Server:
         while self.running:
             logger.info("Sleeping until next run time...")
             await self._sleep_until_next_run_time()
-            logger.info("Running deadline reminders...")
-            await self.run_deadline_reminders(self.settings)
-            logger.info("Cleaning up old email audit logs...")
-            removed_count = await self.cleanup_email_audit_logs()
-            logger.info(
-                "Removed %s email audit log(s) older than %s days",
-                removed_count,
-                EMAIL_AUDIT_LOG_RETENTION_DAYS,
+            try:
+                logger.info("Running deadline reminders...")
+                await self.run_deadline_reminders(self.settings)
+            except Exception:
+                logger.exception("Deadline reminders run failed")
+
+            try:
+                logger.info("Cleaning up old email audit logs...")
+                removed_count = await self.cleanup_email_audit_logs()
+                logger.info(
+                    "Removed %s email audit log(s) older than %s days",
+                    removed_count,
+                    EMAIL_AUDIT_LOG_RETENTION_DAYS,
+                )
+            except Exception:
+                logger.exception("Email audit log cleanup failed")
+
+    def _get_ref(self, document, field_name):
+        """Dereference a ReferenceField, returning None if the referenced
+        document was deleted (dangling reference) instead of raising."""
+        try:
+            return getattr(document, field_name)
+        except me.DoesNotExist:
+            logger.warning(
+                "%s %s has a dangling reference in '%s'; skipping",
+                type(document).__name__,
+                document.id,
+                field_name,
             )
+            return None
 
     async def _sleep_until_next_run_time(self, hour=3, minute=0):
         now = datetime.datetime.now()
@@ -130,14 +153,16 @@ class Server:
             if days_before not in REMINDER_DAYS_BEFORE:
                 continue
 
-            class_ = round_grade.class_
+            class_ = self._get_ref(round_grade, "class_")
+            if not class_:
+                continue
+
             pending = models.StudentGrade.objects(round_grade=round_grade, result="-")
 
             pending_counts_by_lecturer = {}
             for student_grade in pending:
-                lecturer = (
-                    student_grade.grader.lecturer if student_grade.grader else None
-                )
+                grader = self._get_ref(student_grade, "grader")
+                lecturer = self._get_ref(grader, "lecturer") if grader else None
                 if not lecturer:
                     continue
                 pending_counts_by_lecturer[lecturer.id] = (
@@ -184,7 +209,10 @@ class Server:
             if days_before not in REMINDER_DAYS_BEFORE:
                 continue
 
-            class_ = meeting.class_
+            class_ = self._get_ref(meeting, "class_")
+            if not class_:
+                continue
+
             for student in class_.get_students():
                 if meeting.get_meeting_report_by_owner(student):
                     continue
@@ -220,7 +248,10 @@ class Server:
             if days_before not in REMINDER_DAYS_BEFORE:
                 continue
 
-            class_ = submission.class_
+            class_ = self._get_ref(submission, "class_")
+            if not class_:
+                continue
+
             for student in class_.get_students():
                 if submission.get_progress_report_by_owner(student):
                     continue
@@ -265,12 +296,20 @@ class Server:
         mailer = Mailer(settings)
         base_url = settings.get("SITE_BASE_URL", "").rstrip("/")
 
-        summary = {}
-        summary["round_grade"] = await self.send_round_grade_reminders()
-        summary["meeting"] = await self.send_meeting_report_reminders()
+        senders = {
+            "round_grade": self.send_round_grade_reminders,
+            "meeting": self.send_meeting_report_reminders,
+            "report": self.send_report_reminders,
+            "presentation": self.send_presentation_reminders,
+        }
 
-        summary["report"] = await self.send_report_reminders()
-        summary["presentation"] = await self.send_presentation_reminders()
+        summary = {}
+        for target_type, sender in senders.items():
+            try:
+                summary[target_type] = await sender()
+            except Exception:
+                logger.exception("Deadline reminders for %s failed", target_type)
+                summary[target_type] = {"sent": 0, "failed": 0, "skipped": 0}
 
         for target_type, counts in summary.items():
             logger.info(
