@@ -34,6 +34,7 @@ Edit Email Template
 
       <button type="submit" class="btn btn-primary">Save</button>
       <a href="{{ url_for('admin.email_templates.index') }}" class="btn btn-ghost">Cancel</a>
+      <a href="{{ url_for('admin.email_templates.send_test', template_type=template.type) }}" class="btn btn-secondary float-right"><i class="fa-solid fa-paper-plane"></i> Send Test</a>
     </form>
     </div>
   </div>

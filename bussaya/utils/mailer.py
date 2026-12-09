@@ -44,8 +44,9 @@ class Mailer:
         message["To"] = to_email
         message.attach(MIMEText(body, "plain"))
 
-        server = smtplib.SMTP(self.host, self.port, timeout=300)
+        server = None
         try:
+            server = smtplib.SMTP(self.host, self.port, timeout=300)
             if self.use_tls:
                 server.starttls()
             if self.username and self.password:
@@ -56,6 +57,10 @@ class Mailer:
             logger.exception("Failed to send email to %s", to_email)
             return False, str(exc)
         finally:
-            server.quit()
+            if server is not None:
+                try:
+                    server.quit()
+                except Exception:
+                    pass
 
         return True, None

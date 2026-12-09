@@ -111,6 +111,19 @@ DEFAULT_EMAIL_TEMPLATES = {
     },
 }
 
+# Placeholder values used when an admin sends a test email, so a template can
+# be previewed without a real class/round/deadline behind it.
+EMAIL_TEMPLATE_SAMPLE_CONTEXT = {
+    "lecturer_name": "Sample Lecturer",
+    "student_name": "Sample Student",
+    "class_name": "Sample Class",
+    "round_display": "Round 1",
+    "deadline": "31 December 2026 23:59",
+    "days_before": 2,
+    "pending_count": 3,
+    "link": "",
+}
+
 
 class EmailTemplate(me.Document):
     meta = {"collection": "email_templates"}
@@ -133,6 +146,14 @@ class EmailTemplate(me.Document):
         subject = Template(self.subject).render(**context)
         body = Template(self.body).render(**context)
         return subject, body
+
+    def render_sample(self, **overrides):
+        context = {
+            variable: EMAIL_TEMPLATE_SAMPLE_CONTEXT.get(variable, "")
+            for variable in self.get_variables()
+        }
+        context.update(overrides)
+        return self.render(**context)
 
     @classmethod
     def get_or_create_default(cls, template_type):

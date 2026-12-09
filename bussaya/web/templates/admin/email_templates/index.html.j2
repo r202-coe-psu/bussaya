@@ -20,6 +20,10 @@ Email Templates
 	Deadline Reminder Email Templates
 </h1>
 
+<div class="flex justify-end mb-4">
+	<a href="{{ url_for('admin.email_templates.send_test') }}" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Send Test Email</a>
+</div>
+
 <div class="">
 	<div class="overflow-x-auto">
 	<table class="table table-zebra">
@@ -52,6 +56,7 @@ Email Templates
 				</td>
 				<td>
 					<a href="{{ url_for('admin.email_templates.edit', template_type=row.type) }}" class="btn btn-circle btn-primary" data-tip="Edit"><i class="fa-solid fa-pen-to-square"></i></a>
+					<a href="{{ url_for('admin.email_templates.send_test', template_type=row.type) }}" class="btn btn-circle btn-secondary" data-tip="Send test" title="Send test"><i class="fa-solid fa-paper-plane"></i></a>
 				</td>
 			</tr>
 			{% endfor %}
