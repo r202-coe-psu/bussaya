@@ -1,5 +1,6 @@
 import math
 
+import mongoengine as me
 from flask import Blueprint, render_template, request
 
 from bussaya import models
@@ -23,10 +24,15 @@ def _describe_target(log):
     if not target:
         return "(deleted)"
 
-    if log.target_type == "meeting":
-        return f"{target.class_.name} - {target.name}"
+    try:
+        class_name = target.class_.name
+    except me.DoesNotExist:
+        class_name = "(deleted class)"
 
-    return f"{target.class_.name} - {target.get_type_display()}"
+    if log.target_type == "meeting":
+        return f"{class_name} - {target.name}"
+
+    return f"{class_name} - {target.get_type_display()}"
 
 
 @module.route("/")
