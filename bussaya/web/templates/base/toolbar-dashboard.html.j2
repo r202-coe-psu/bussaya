@@ -43,6 +43,9 @@
 {% endif %}
 
 
+{% if not current_user.has_roles('admin') %}
+<li><a href="{{ url_for('organizations.index') }}"><i class="fa-solid fa-building"></i>Organizations</a></li>
+{% endif %}
 <li><a href="{{ url_for('accounts.index') }}"><i class="fa-solid fa-address-book"></i>Account</a></li>
 <li><a href="{{ url_for('site.list_lecturers') }}"><i class="fa-solid fa-chalkboard-user"></i>Lecturers</a></li>
 <li><a href="{{ url_for('accounts.logout') }}"><i class="fa-solid fa-right-from-bracket"></i>Logout</a></li>

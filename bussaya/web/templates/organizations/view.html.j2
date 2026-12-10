@@ -1,0 +1,84 @@
+{% extends '/organizations/index.html.j2' %}
+
+{% block dashboard_title %}
+  {{ organization.name }}
+{% endblock %}
+
+{% block breadcrumbs %}
+  {{ super() }}
+  {% if request.endpoint == 'organizations.view' %}
+    <li>{{ organization.name }}</li>
+  {% else %}
+    <li><a href="{{ url_for('organizations.view', organization_id=organization.id, next=next_url) }}">{{ organization.name }}</a></li>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+
+<div class="flex flex-wrap items-center justify-between gap-2">
+  <h2 class="text-2xl font-bold">{{ organization.name }}</h2>
+  {% if can_edit(organization, 'creator') %}
+  <a class="btn btn-sm btn-outline gap-1" href="{{ url_for('organizations.create_or_edit', organization_id=organization.id, next=next_url) }}">
+    <i class="fa-solid fa-pen-to-square"></i> Edit
+  </a>
+  {% endif %}
+</div>
+<div class="divider"></div>
+
+<div class="card bg-base-100 shadow mb-4">
+  <div class="card-body grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+    <div><div class="opacity-60">Website</div>{{ organization.website or '-' }}</div>
+    <div><div class="opacity-60">Address</div>{{ organization.address or '-' }}</div>
+    {% if organization.remark %}
+    <div class="md:col-span-2"><div class="opacity-60">Remark</div>{{ organization.remark }}</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+  <h3 class="text-xl font-semibold">Mentors</h3>
+  <a class="btn btn-primary btn-sm gap-1" href="{{ url_for('organizations.add_or_edit_mentor', organization_id=organization.id, next=next_url) }}">
+    <i class="fa-solid fa-plus"></i> Add Mentor
+  </a>
+</div>
+
+{% if mentors %}
+<div class="overflow-x-auto">
+<table class="table">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Position</th>
+      <th>Contact</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for mentor in mentors %}
+    <tr>
+      <td class="font-semibold">{{ mentor.name }}</td>
+      <td>{{ mentor.position or '-' }}</td>
+      <td class="text-sm">
+        {% if mentor.email %}<div><i class="fa-solid fa-envelope opacity-60"></i> {{ mentor.email }}</div>{% endif %}
+        {% if mentor.phone %}<div><i class="fa-solid fa-phone opacity-60"></i> {{ mentor.phone }}</div>{% endif %}
+      </td>
+      <td>
+        {% if can_edit(mentor, 'adder') %}
+        <a href="{{ url_for('organizations.add_or_edit_mentor', organization_id=organization.id, mentor_id=mentor.id, next=next_url) }}"
+           class="btn btn-sm btn-circle btn-ghost" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="alert alert-info">No mentors listed for this organization yet.</div>
+{% endif %}
+
+{% if next_url %}
+<a class="btn btn-ghost mt-4 gap-1" href="{{ next_url }}"><i class="fa-solid fa-arrow-left"></i> Back to project</a>
+{% endif %}
+
+{% endblock %}

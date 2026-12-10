@@ -1,6 +1,6 @@
 from flask_mongoengine.wtf import model_form
 from flask_wtf import FlaskForm
-from wtforms import fields, widgets
+from wtforms import fields, validators, widgets
 from wtforms.fields import SelectField
 
 from .fields import TagListField, TextListField
@@ -46,4 +46,8 @@ BaseMentorForm = model_form(
 
 
 class MentorForm(BaseMentorForm):
-    pass
+    # Required: mentor grading links are emailed to this address.
+    email = fields.EmailField(
+        "Email",
+        validators=[validators.DataRequired(), validators.Email()],
+    )

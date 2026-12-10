@@ -1,0 +1,38 @@
+{% extends '/organizations/view.html.j2' %}
+{% import '/base/html-renderer.html.j2' as renderer %}
+
+{% block dashboard_title %}
+  {{ 'Edit' if mentor else 'Add' }} Mentor
+{% endblock %}
+
+{% block breadcrumbs %}
+  {{ super() }}
+  <li>{{ 'Edit' if mentor else 'Add' }} Mentor</li>
+{% endblock %}
+
+{% block content %}
+  <h2 class="text-2xl font-bold">{{ 'Edit' if mentor else 'Add' }} Mentor</h2>
+  <div class="opacity-70">{{ organization.name }}</div>
+  <div class="divider"></div>
+
+  <div class="card bg-base-100 shadow my-4">
+    <div class="card-body">
+    <form method="POST">
+      {{ form.csrf_token }}
+      {{ renderer.render_field(form.name) }}
+      {{ renderer.render_field(form.position) }}
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4">
+        {{ renderer.render_field(form.email) }}
+        {{ renderer.render_field(form.phone) }}
+      </div>
+      <p class="text-xs opacity-70 -mt-2 mb-3">The evaluation link for your mentor is sent to this email.</p>
+      {{ renderer.render_field(form.remark) }}
+
+      <div class="flex gap-2">
+        <button type="submit" class="btn btn-primary">{{ 'Save' if mentor else 'Add' }}</button>
+        <a class="btn btn-ghost" href="{{ url_for('organizations.view', organization_id=organization.id, next=next_url) }}">Cancel</a>
+      </div>
+    </form>
+    </div>
+  </div>
+{% endblock %}

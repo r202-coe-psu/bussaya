@@ -1,0 +1,91 @@
+{% extends '/base/default-dashboard.html.j2' %}
+
+{% block dashboard_title %}
+Organizations
+{% endblock %}
+
+{% block breadcrumbs %}
+  <li><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+  {% if request.endpoint == 'organizations.index' %}
+    <li>Organizations</li>
+  {% else %}
+    <li><a href="{{ url_for('organizations.index', next=next_url) }}">Organizations</a></li>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+
+<h1 class="divider text-2xl font-bold">
+  <i class="fa-solid fa-building fa-sm"></i>
+  Organizations
+</h1>
+
+<p class="text-sm opacity-70 mb-4">
+  Find the organization of your cooperative education project and add your mentor (company supervisor).
+  If it is not listed yet, create it.
+</p>
+
+<form method="GET" class="flex flex-wrap items-center gap-2 mb-4">
+  {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+  <input type="text" name="q" value="{{ query }}" placeholder="Search by name, website, or address"
+         class="input input-bordered w-full max-w-sm" />
+  <button type="submit" class="btn btn-primary gap-1">
+    <i class="fa-solid fa-magnifying-glass"></i> Search
+  </button>
+  {% if query %}
+  <a href="{{ url_for('organizations.index', next=next_url) }}" class="btn btn-ghost">Clear</a>
+  {% endif %}
+  <a class="btn btn-outline btn-primary gap-1 ml-auto" href="{{ url_for('organizations.create_or_edit', next=next_url) }}">
+    <i class="fa-solid fa-plus"></i> Create Organization
+  </a>
+</form>
+
+{% if total %}
+<div class="overflow-x-auto">
+<table class="table table-zebra">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Website / Address</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for organization in organizations %}
+    <tr>
+      <td>
+        <a class="link link-primary font-semibold" href="{{ url_for('organizations.view', organization_id=organization.id, next=next_url) }}">{{ organization.name }}</a>
+      </td>
+      <td class="text-sm">
+        {% if organization.website %}<div>{{ organization.website }}</div>{% endif %}
+        {% if organization.address %}<div class="opacity-70">{{ organization.address }}</div>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if total_pages > 1 %}
+<div class="flex items-center justify-between mt-4">
+  <div class="text-sm opacity-70">
+    Page {{ page }} of {{ total_pages }} ({{ total }} organization{{ 's' if total != 1 else '' }})
+  </div>
+  <div class="join">
+    <a href="{{ url_for('organizations.index', q=query, page=page - 1, next=next_url) }}"
+       class="join-item btn {{ 'btn-disabled' if page <= 1 else '' }}">&laquo;</a>
+    {% for p in range(1, total_pages + 1) %}
+    <a href="{{ url_for('organizations.index', q=query, page=p, next=next_url) }}"
+       class="join-item btn {{ 'btn-active' if p == page else '' }}">{{ p }}</a>
+    {% endfor %}
+    <a href="{{ url_for('organizations.index', q=query, page=page + 1, next=next_url) }}"
+       class="join-item btn {{ 'btn-disabled' if page >= total_pages else '' }}">&raquo;</a>
+  </div>
+</div>
+{% endif %}
+{% else %}
+<div class="alert alert-info mb-4">
+  {% if query %}No organizations match "{{ query }}". You can create it.{% else %}No organizations yet.{% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

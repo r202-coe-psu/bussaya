@@ -34,6 +34,12 @@
       {{ renderer.render_multiple_select(form.committees) }}
 
       {{ renderer.render_multiple_select(form.mentors) }}
+      <p class="text-sm opacity-70 -mt-2 mb-3">
+        Cooperative project and your mentor is not listed?
+        <a class="link link-primary" href="{{ url_for('organizations.index', next=request.path) }}">
+          <i class="fa-solid fa-building"></i> Find or create the organization and add your mentor
+        </a>
+      </p>
       
       <button name="create" type="submit" class="btn btn-primary">{{ 'Create' if 'create' in request.path else 'Submit' }}</button>
     </form>

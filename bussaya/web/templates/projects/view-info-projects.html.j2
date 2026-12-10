@@ -106,7 +106,17 @@
     <h5 class="text-lg font-semibold">Mentors, only coop project</h5>
     <div class="card bg-base-100 shadow my-2">
         <div class="card-body p-4">
-        {{ project.mentors }}
+        {% for mentor in project.mentors %}
+          <div>
+            <span class="font-semibold">{{ mentor.name }}</span>
+            {% if mentor.position %}<span class="opacity-70">&middot; {{ mentor.position }}</span>{% endif %}
+            {% if mentor.organization %}
+              &middot; <a class="link" href="{{ url_for('organizations.view', organization_id=mentor.organization.id) }}">{{ mentor.organization.name }}</a>
+            {% endif %}
+          </div>
+        {% else %}
+          <div class="opacity-70">No mentors</div>
+        {% endfor %}
         </div>
     </div>
 

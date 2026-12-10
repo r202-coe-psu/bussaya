@@ -60,6 +60,7 @@ def get_project_form(project=None):
 
     students = models.User.objects(username__regex="^[0-9]*$").order_by("-username")
     form.students.queryset = students
+    form.mentors.queryset = models.Mentor.objects(status="active").order_by("name")
 
     # if project and request.method == "GET":
     #     form.advisor.data = str(project.advisor.id)
