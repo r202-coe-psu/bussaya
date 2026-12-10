@@ -2,6 +2,7 @@
 {% import '/base/error-handler.html.j2' as eh %}
 {% import '/base/html-renderer.html.j2' as renderer %}
 {% import '/navbar/class-navbar.html.j2' as renderer_navbar %}
+{% import '/round_grades/shared/mentor-info.html.j2' as mentor_info %}
 {% import '/base/rubric-lang.html.j2' as rubric_lang %}
 {% import '/admin/round_grades/admin-grade-menu-toolbars.html.j2' as render_toolbars %}
 
@@ -140,6 +141,7 @@
                   <div class="font-semibold">{{ student.first_name }} {{ student.last_name }}</div>
                   <div class="text-xs opacity-70 font-mono">{{ student.username }}</div>
                   <div class="text-xs text-primary font-medium mt-0.5 truncate max-w-xs">{{ student_grade.project.name }}</div>
+                  {{ mentor_info.row(student_grade.project) }}
 
                   <button type="button" class="btn btn-xs btn-outline btn-info mt-1.5 gap-1"
                           onclick="document.getElementById('student_details_modal_{{ student_grade.id }}').showModal()">
@@ -169,6 +171,7 @@
                             <div class="opacity-70">{{ student_grade.project.name_th }}</div>
                           {% endif %}
                           <div><span class="font-medium">Advisors:</span> {{ student.get_project().advisors|map(attribute='fullname')|join(', ') }}</div>
+                          {{ mentor_info.details(student_grade.project) }}
                         </div>
 
                         <div class="card bg-base-200 p-3 rounded-box space-y-2 text-xs">
