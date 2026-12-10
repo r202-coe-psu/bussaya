@@ -2,6 +2,7 @@
 {% import '/base/error-handler.html.j2' as eh %}
 {% import '/admin/classes/project-renderer.html.j2' as renderer %}
 {% import '/navbar/class-navbar.html.j2' as renderer_navbar %}
+{% import '/round_grades/shared/mentor-info.html.j2' as mentor_info %}
 
 {% block breadcrumbs %}
 <li><a href="{{ url_for('admin.classes.index') }}">Classes</a></li>
@@ -11,6 +12,10 @@
 
 
 {% block content %}
+{#- Cooperative classes always get the mentor column; other classes get it
+    when any of their projects (coop projects) has a mentor. -#}
+{% set is_coop_class = class_.type == 'cooperative' %}
+{% set show_mentors = is_coop_class or projects|selectattr('mentors')|list|length > 0 %}
 
 {{ renderer_navbar.render_class_navbar(class_, current_user) }}
 
@@ -25,6 +30,7 @@
     <th>Project</th>
     <th>Students</th>
     <th>Adivisor / Committees</th>
+    {% if show_mentors %}<th>Mentor / Organization</th>{% endif %}
     <th>Operation</th>
   </thead>
   <tbody>
@@ -47,9 +53,23 @@
           {{ c.get_fullname() }}<br/>
         {% endfor %}
       </td>
+      {% if show_mentors %}
+      <td class="text-sm min-w-[12rem]">
+        {% set mentor_details = mentor_info.details(project, show_label=false) %}
+        {% if mentor_details|trim %}
+          <div class="space-y-1">{{ mentor_details }}</div>
+        {% elif is_coop_class %}
+          <span class="text-warning">No mentor yet</span>
+        {% else %}
+          <span class="opacity-50">-</span>
+        {% endif %}
+      </td>
+      {% endif %}
       <td>
-        <a href="{{ url_for('admin.projects.edit', project_id=project.id, class_id=class_.id) }}" class="btn btn-primary btn-circle"><i class="fa-solid fa-pen-to-square"></i></a>
-        <a href="{{ url_for('admin.projects.delete', project_id=project.id, class_id=class_.id) }}" class="btn btn-error btn-circle"><i class="fa-solid fa-trash"></i></a>
+        <div class="flex flex-nowrap gap-1">
+          <a href="{{ url_for('admin.projects.edit', project_id=project.id, class_id=class_.id) }}" class="btn btn-primary btn-circle"><i class="fa-solid fa-pen-to-square"></i></a>
+          <a href="{{ url_for('admin.projects.delete', project_id=project.id, class_id=class_.id) }}" class="btn btn-error btn-circle"><i class="fa-solid fa-trash"></i></a>
+        </div>
       </td>
     </tr>
     {% endfor %}

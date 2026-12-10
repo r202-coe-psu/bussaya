@@ -13,11 +13,12 @@
 {%- endfor %}
 {%- endmacro %}
 
-{#- Full details for the Info popup. -#}
-{% macro details(project) -%}
+{#- Full details for the Info popup; show_label=false drops the "Mentors:"
+    heading when a table column already names it. -#}
+{% macro details(project, show_label=true) -%}
 {%- set mentors = (project.mentors if project and project.mentors else [])|selectattr('name')|list -%}
 {%- if mentors %}
-<div><span class="font-medium">Mentors:</span></div>
+{% if show_label %}<div><span class="font-medium">Mentors:</span></div>{% endif %}
 {%- for mentor in mentors %}
 <div class="pl-2 border-l-2 border-base-300">
   <div>
