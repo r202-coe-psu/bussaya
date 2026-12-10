@@ -13,6 +13,7 @@ from . import organizations
 from . import curriculums
 from . import rubrics
 from . import email_templates
+from . import mentor_gradings
 
 __all__ = [
     accounts,

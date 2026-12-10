@@ -26,6 +26,8 @@ from .rubrics import (
     RubricScore,
 )
 from .notifications import DeadlineNotification
+from . import mentor_gradings
+from .mentor_gradings import MentorGradingInvitation
 from .email_templates import (
     EmailTemplate,
     EMAIL_TEMPLATE_TYPE,

@@ -6,6 +6,7 @@ DEADLINE_TARGET_TYPE = [
     ("meeting", "Meeting Report"),
     ("report", "Report"),
     ("presentation", "Presentation"),
+    ("mentor_rubric", "Supervisor Rubric Request"),
 ]
 
 
@@ -25,7 +26,11 @@ class DeadlineNotification(me.Document):
 
     target_type = me.StringField(required=True, choices=DEADLINE_TARGET_TYPE)
     target_id = me.ObjectIdField(required=True)
-    recipient = me.ReferenceField("User", dbref=True, required=True)
+    # A User for reminders; empty for emails to people without an account
+    # (company supervisors), whose address is kept in recipient_email.
+    recipient = me.ReferenceField("User", dbref=True)
+    recipient_email = me.StringField()
+    recipient_name = me.StringField()
     days_before = me.IntField(required=True)
 
     status = me.StringField(required=True, default="sent", choices=["sent", "failed"])

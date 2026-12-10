@@ -15,6 +15,7 @@ TARGET_MODELS = {
     "meeting": models.Meeting,
     "report": models.Submission,
     "presentation": models.Submission,
+    "mentor_rubric": models.MentorGradingInvitation,
 }
 
 
@@ -23,6 +24,17 @@ def _describe_target(log):
     target = model.objects(id=log.target_id).first() if model else None
     if not target:
         return "(deleted)"
+
+    if log.target_type == "mentor_rubric":
+        try:
+            round_grade = target.round_grade
+            student = target.student_grade.student
+            return (
+                f"{round_grade.class_.name} - {round_grade.get_type_display()}"
+                f" - {student.username}"
+            )
+        except me.DoesNotExist:
+            return "(deleted)"
 
     try:
         class_name = target.class_.name

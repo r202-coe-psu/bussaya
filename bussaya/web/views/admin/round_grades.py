@@ -9,6 +9,7 @@ from flask import (
     request,
     jsonify,
     flash,
+    current_app,
 )
 from flask_login import login_required, current_user
 from pypdf import PdfReader, PdfWriter
@@ -23,6 +24,9 @@ from bussaya import models
 from bussaya.web import forms, acl
 from bussaya import utils
 from bussaya.models import rubrics as rubric_models
+from bussaya.utils import mentor_grading
+from bussaya.utils.mailer import Mailer
+from flask_wtf.csrf import generate_csrf
 
 module = Blueprint("round_grades", __name__, url_prefix="/round_grades")
 
@@ -224,7 +228,11 @@ def save_rubric_score(student_grade, round_grade_rubric, criterion_scores_data):
             max_s = criterion.max_score if criterion.max_score > 0 else 100.0
             score = max(0, min(score, max_s))
         criterion_scores.append(
-            models.CriterionScore(criterion_id=entry["criterion_id"], score=score)
+            models.CriterionScore(
+                criterion_id=entry["criterion_id"],
+                score=score,
+                level=entry.get("level") or "",
+            )
         )
     rubric_score.criterion_scores = criterion_scores
     rubric_score.save()
@@ -740,6 +748,29 @@ def submit_grade_one(round_grade_id):
     )
 
 
+def get_mentor_grading_link(invitation):
+    base_url = current_app.config.get("SITE_BASE_URL", "")
+    if base_url:
+        return mentor_grading.build_link(base_url, invitation.token)
+    return url_for("mentor_gradings.grade", token=invitation.token, _external=True)
+
+
+def get_mentor_invitations(class_, student_grades):
+    """{student_grade_id: active MentorGradingInvitation or None} for classes
+    whose supervisors grade through an emailed link, else {}."""
+    if class_.type not in models.mentor_gradings.MENTOR_GRADING_CLASS_TYPES:
+        return {}
+
+    invitations = {}
+    for student_grade in student_grades:
+        try:
+            invitation = models.MentorGradingInvitation.get_active(student_grade)
+        except me.DoesNotExist:
+            invitation = None
+        invitations[str(student_grade.id)] = invitation
+    return invitations
+
+
 @module.route("/<round_grade_id>/submit-mentor-grade", methods=["GET", "POST"])
 @acl.roles_required("admin")
 def submit_mentor_grade(round_grade_id):
@@ -797,6 +828,9 @@ def submit_mentor_grade(round_grade_id):
             round_grade_rubric=round_grade_rubric,
             form=form,
             student_grades=student_grades,
+            mentor_invitations=get_mentor_invitations(class_, student_grades),
+            get_mentor_grading_link=get_mentor_grading_link,
+            mentor_link_csrf_token=generate_csrf(),
         )
 
     for grading in form.gradings.data:
@@ -833,6 +867,51 @@ def submit_mentor_grade(round_grade_id):
             round_grade_type=round_grade.type,
         )
     )
+
+
+@module.route(
+    "/<round_grade_id>/mentor-links/<student_grade_id>/resend", methods=["POST"]
+)
+@acl.roles_required("admin")
+def resend_mentor_link(round_grade_id, student_grade_id):
+    """Revoke the supervisor's current link for one student, issue a new one
+    and email it right away."""
+    from flask_wtf.csrf import validate_csrf
+    from wtforms import ValidationError
+
+    round_grade = models.RoundGrade.objects.get(id=round_grade_id)
+    student_grade = models.StudentGrade.objects.get(
+        id=student_grade_id, round_grade=round_grade
+    )
+    redirect_url = url_for(
+        "admin.round_grades.submit_mentor_grade", round_grade_id=round_grade.id
+    )
+
+    try:
+        validate_csrf(request.form.get("csrf_token"))
+    except ValidationError:
+        flash("Invalid CSRF token, please try again.", "error")
+        return redirect(redirect_url)
+
+    if not student_grade.grader or not student_grade.grader.mentor:
+        flash("Assign a mentor to this student and save first.", "warning")
+        return redirect(redirect_url)
+
+    invitation = models.MentorGradingInvitation.regenerate(student_grade)
+    sent, error = mentor_grading.send_invitation(
+        invitation, Mailer(current_app.config), get_mentor_grading_link(invitation)
+    )
+
+    mentor = invitation.mentor
+    if sent:
+        flash(f"New rubric link sent to {mentor.name} ({mentor.email}).", "success")
+    else:
+        flash(
+            f"New link created, but the email to {mentor.name} failed: {error}. "
+            "You can copy the link and send it yourself.",
+            "error",
+        )
+    return redirect(redirect_url)
 
 
 @module.route("/<round_grade_id>/set-time", methods=["GET", "POST"])

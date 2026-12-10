@@ -328,6 +328,90 @@
         </button>
     </div>
 </form>
+
+{% if mentor_invitations %}
+<div class="card bg-base-100 shadow my-6 clear-both">
+  <div class="card-body">
+    <h3 class="card-title">
+      <i class="fa-solid fa-envelope-open-text text-primary"></i>
+      Supervisor Rubric Links
+    </h3>
+    <p class="text-sm opacity-70">
+      Once the grading window opens ({{ round_grade.natural_started_date() }}), the daily job emails each assigned
+      mentor a link for their student. Mentors grade without logging in and can revise until
+      {{ round_grade.natural_ended_date() }}. Students already graded here are not emailed.
+      "New link &amp; send" revokes the old link and emails a new one now.
+    </p>
+    <div class="overflow-x-auto">
+      <table class="table table-sm">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Mentor</th>
+            <th>Status</th>
+            <th>Link</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for student_grade in student_grades %}
+          {% set invitation = mentor_invitations.get(student_grade.id|string) %}
+          {% set mentor = student_grade.grader.mentor if student_grade.grader else None %}
+          <tr>
+            <td>{{ student_grade.student.username }} {{ student_grade.student.fullname }}</td>
+            <td>
+              {% if mentor %}
+                {{ mentor.name }}
+                <div class="text-xs {{ 'opacity-70' if mentor.email else 'text-error' }}">{{ mentor.email or 'No email address' }}</div>
+              {% else %}
+                <span class="opacity-60">Not assigned</span>
+              {% endif %}
+            </td>
+            <td class="text-xs">
+              {% if not mentor %}
+                -
+              {% elif not invitation %}
+                <span class="badge badge-ghost">Not sent yet</span>
+              {% else %}
+                {% if invitation.status == 'sent' %}
+                  <span class="badge badge-success">Sent {{ invitation.sent_date.strftime('%Y-%m-%d %H:%M') }}</span>
+                {% elif invitation.status == 'failed' %}
+                  <span class="badge badge-error">Send failed</span>
+                  <div class="text-error">{{ invitation.last_error }}</div>
+                {% else %}
+                  <span class="badge badge-ghost">Not sent yet</span>
+                {% endif %}
+                {% if invitation.submitted_date %}
+                  <div><span class="badge badge-info mt-1">Graded {{ invitation.submitted_date.strftime('%Y-%m-%d %H:%M') }}</span></div>
+                {% elif invitation.opened_date %}
+                  <div class="opacity-70 mt-1">Opened {{ invitation.opened_date.strftime('%Y-%m-%d %H:%M') }}</div>
+                {% endif %}
+              {% endif %}
+            </td>
+            <td class="text-xs">
+              {% if invitation %}
+                {% set link = get_mentor_grading_link(invitation) %}
+                <input type="text" readonly class="input input-xs w-64" value="{{ link }}" onclick="this.select()">
+              {% endif %}
+            </td>
+            <td>
+              {% if mentor %}
+              <form method="POST" action="{{ url_for('admin.round_grades.resend_mentor_link', round_grade_id=round_grade.id, student_grade_id=student_grade.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ mentor_link_csrf_token }}">
+                <button type="submit" class="btn btn-xs btn-outline btn-primary whitespace-nowrap">
+                  <i class="fa-solid fa-paper-plane"></i> New link &amp; send
+                </button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endif %}
 
 {% endblock %}

@@ -6,6 +6,10 @@ Sends a reminder email 2 days and 1 day before:
   - a report Submission's window closes (to students who haven't submitted)
   - a presentation Submission's window closes (to students who haven't submitted)
 
+It also emails each company supervisor (mentor) of a cooperative education
+student a student-specific rubric link once the round's grading window is
+open (retrying daily after a failed send).
+
 Designed to be run once a day (e.g. via cron calling
 scripts/send_deadline_reminders.py). Idempotent: each (target, recipient,
 days_before) combination is recorded in DeadlineNotification so re-running
@@ -24,6 +28,7 @@ import mongoengine as me
 
 from bussaya import models
 from bussaya.utils.mailer import Mailer
+from bussaya.utils import mentor_grading
 
 logger = logging.getLogger(__name__)
 
@@ -279,6 +284,62 @@ class Server:
     async def send_presentation_reminders(self):
         return await self._send_submission_reminders("presentation")
 
+    async def send_mentor_rubric_requests(self):
+        """Email the rubric link to the company supervisor of every ungraded
+        mentor StudentGrade in an open cooperative-education RoundGrade.
+        Each link is sent once; a failed send is retried on the next run."""
+
+        counts = {"sent": 0, "failed": 0, "skipped": 0}
+        now = datetime.datetime.now()
+
+        round_grades = models.RoundGrade.objects(
+            release_status__ne="released",
+            started_date__lte=now,
+            ended_date__gte=now,
+        )
+        for round_grade in round_grades:
+            class_ = self._get_ref(round_grade, "class_")
+            if (
+                not class_
+                or class_.type not in models.mentor_gradings.MENTOR_GRADING_CLASS_TYPES
+            ):
+                continue
+
+            student_grades = models.StudentGrade.objects(
+                round_grade=round_grade, grader__mentor__ne=None, grader__lecturer=None
+            )
+            for student_grade in student_grades:
+                if student_grade.result != "-":
+                    counts["skipped"] += 1
+                    continue
+
+                grader = self._get_ref(student_grade, "grader")
+                if not grader or not self._get_ref(grader, "mentor"):
+                    continue
+                if not self._get_ref(student_grade, "student"):
+                    continue
+
+                invitation = models.MentorGradingInvitation.get_or_create_active(
+                    student_grade
+                )
+                if invitation.status == "sent":
+                    counts["skipped"] += 1
+                    continue
+
+                logger.info(
+                    "Sending rubric request to mentor %s for student grade %s",
+                    invitation.mentor.email,
+                    student_grade.id,
+                )
+                sent, _ = mentor_grading.send_invitation(
+                    invitation,
+                    self.mailer,
+                    mentor_grading.build_link(self.base_url, invitation.token),
+                )
+                counts["sent" if sent else "failed"] += 1
+
+        return counts
+
     async def cleanup_email_audit_logs(self):
         """Delete DeadlineNotification records older than
         EMAIL_AUDIT_LOG_RETENTION_DAYS, so the email audit log doesn't grow
@@ -301,6 +362,7 @@ class Server:
             "meeting": self.send_meeting_report_reminders,
             "report": self.send_report_reminders,
             "presentation": self.send_presentation_reminders,
+            "mentor_rubric": self.send_mentor_rubric_requests,
         }
 
         summary = {}

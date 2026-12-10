@@ -59,6 +59,9 @@ Email Audit Logs
                     {% if log.recipient %}
                     <a href="{{ url_for('accounts.profile', user_id=log.recipient.id) }}">{{ log.recipient.fullname }}</a>
                     <div class="text-xs opacity-70">{{ log.recipient.email }}</div>
+                    {% elif log.recipient_email or log.recipient_name %}
+                    {{ log.recipient_name or '' }}
+                    <div class="text-xs opacity-70">{{ log.recipient_email or '(no email)' }}</div>
                     {% else %}
                     (deleted)
                     {% endif %}

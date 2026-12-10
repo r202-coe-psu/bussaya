@@ -1,0 +1,150 @@
+{% extends "/base/base-layout.html.j2" %}
+{% import '/base/html-renderer.html.j2' as renderer %}
+{% import '/base/rubric-lang.html.j2' as rubric_lang %}
+
+{% block title %}แบบประเมินนักศึกษาสหกิจศึกษา / Cooperative Education Evaluation{% endblock %}
+
+{% block default_head %}
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+{% endblock %}
+
+{% block body %}
+<div class="container mx-auto px-4 py-6 max-w-5xl">
+
+  <h1 class="text-2xl font-bold flex items-center gap-2">
+    <i class="fa-solid fa-clipboard-check text-primary"></i>
+    แบบประเมินนักศึกษาสหกิจศึกษา
+  </h1>
+  <div class="text-lg opacity-70">Cooperative Education Evaluation</div>
+
+  {%- set flashed_messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in flashed_messages %}
+    <div class="alert {{ 'alert-success' if category == 'success' else 'alert-info' }} my-4">
+      <i class="fa-solid fa-circle-check"></i> {{ message }}
+    </div>
+  {% endfor %}
+
+  <div class="card bg-base-100 shadow my-4">
+    <div class="card-body grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+      <div>
+        <div class="opacity-60">นักศึกษา / Student</div>
+        <div class="font-semibold">{{ student.fullname }} ({{ student.username }})</div>
+        {% if student.first_name_th or student.last_name_th %}
+          <div class="opacity-70">{{ student.first_name_th }} {{ student.last_name_th }}</div>
+        {% endif %}
+      </div>
+      <div>
+        <div class="opacity-60">ผู้ประเมิน / Supervisor</div>
+        <div class="font-semibold">{{ mentor.name }}</div>
+        {% if organization_name %}<div class="opacity-70">{{ organization_name }}</div>{% endif %}
+      </div>
+      {% if project %}
+      <div>
+        <div class="opacity-60">โครงงาน / Project</div>
+        <div class="font-semibold">{{ project.name }}</div>
+        {% if project.name_th %}<div class="opacity-70">{{ project.name_th }}</div>{% endif %}
+      </div>
+      {% endif %}
+      <div>
+        <div class="opacity-60">รอบการประเมิน / Evaluation round</div>
+        <div class="font-semibold">{{ class_.name }} &middot; {{ round_grade.get_type_display() }}</div>
+        <div class="opacity-70">
+          แก้ไขได้ถึง / Editable until {{ round_grade.natural_ended_date() }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if closed_reason %}
+    <div class="alert alert-warning my-4">
+      <i class="fa-solid fa-lock"></i>
+      <span>{{ closed_reason }}</span>
+    </div>
+  {% elif invitation.submitted_date %}
+    <div class="alert alert-info my-4">
+      <i class="fa-solid fa-circle-info"></i>
+      <span>
+        ท่านส่งผลการประเมินแล้วเมื่อ {{ invitation.submitted_date.strftime('%Y-%m-%d %H:%M') }}
+        และยังแก้ไขได้จนถึงวันสิ้นสุดการประเมิน
+        / You submitted this evaluation on {{ invitation.submitted_date.strftime('%Y-%m-%d %H:%M') }}
+        and can still revise it until the end of the grading period.
+      </span>
+    </div>
+  {% endif %}
+
+  {% if not round_grade_rubric %}
+    <div class="alert alert-warning my-4">
+      ยังไม่มีแบบประเมินสำหรับรอบนี้ กรุณาติดต่อเจ้าหน้าที่
+      / The evaluation rubric for this round is not ready yet. Please contact the course staff.
+    </div>
+  {% else %}
+
+  {% if missing_criteria %}
+    <div class="alert alert-error my-4">
+      <div>
+        <div class="font-semibold">กรุณาเลือกระดับคะแนนให้ครบทุกหัวข้อ / Please choose a level for every criterion:</div>
+        <ul class="list-disc ml-6">
+          {% for criterion in missing_criteria %}<li>{{ criterion.name }}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="flex flex-wrap items-center justify-end gap-2 mt-4 text-sm">
+    <span class="opacity-70">ภาษาของเกณฑ์ / Rubric language</span>
+    {{ rubric_lang.toggle(default='th') }}
+  </div>
+
+  <form method="POST">
+    {{ form.csrf_token }}
+    <fieldset {% if closed_reason %}disabled{% endif %}>
+
+    {% for criterion in criteria %}
+      {% set selected = selected_levels.get(criterion.id|string, '') %}
+      <div class="card bg-base-100 shadow my-4 {{ 'border border-error' if criterion in missing_criteria else '' }}">
+        <div class="card-body">
+          <h2 class="card-title flex-wrap">
+            {{ loop.index }}. {{ criterion.name }}
+            <span class="badge badge-outline">{{ criterion.max_score }} คะแนน / pts</span>
+          </h2>
+          {{ rubric_lang.text(criterion.description, criterion.description_th, tag='p', class_='text-sm') }}
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
+            {% for lvl, ratio in level_ratios.items() %}
+              <label class="flex items-start gap-3 border rounded-box p-3 cursor-pointer hover:bg-base-200 has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+                <input type="radio" class="radio radio-primary radio-sm mt-1"
+                       name="level-{{ criterion.id }}" value="{{ lvl }}"
+                       {% if selected == lvl %}checked{% endif %}>
+                <span class="text-sm">
+                  <span class="font-bold text-primary">{{ lvl }}</span>
+                  <span class="opacity-60">({{ '%g'|format(criterion.max_score * ratio) }} / {{ criterion.max_score }})</span>
+                  {{ rubric_lang.text(criterion.get_level_explanation(lvl), criterion.get_level_explanation_th(lvl), tag='span', class_='block') }}
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+
+    <div class="card bg-base-100 shadow my-4">
+      <div class="card-body">
+        {{ renderer.render_field(form.comment) }}
+      </div>
+    </div>
+
+    {% if not closed_reason %}
+    <div class="flex justify-end mb-12">
+      <button type="submit" class="btn btn-primary btn-lg">
+        <i class="fa-solid fa-floppy-disk"></i>
+        บันทึกผลการประเมิน / Submit evaluation
+      </button>
+    </div>
+    {% endif %}
+
+    </fieldset>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

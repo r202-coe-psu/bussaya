@@ -8,6 +8,36 @@ from .classes import TYPE_CHOICE
 RUBRIC_STATUS_CHOICES = ["draft", "active", "archived"]
 RUBRIC_GRADE_LEVELS = ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"]
 
+# Share of a criterion's max score awarded for each grade level, matching the
+# level dropdown on the admin mentor-grading page.
+RUBRIC_LEVEL_RATIOS = {
+    "A": 1.0,
+    "B+": 0.875,
+    "B": 0.75,
+    "C+": 0.625,
+    "C": 0.5,
+    "D+": 0.375,
+    "D": 0.25,
+    "E": 0.125,
+    "I": 0.0,
+    "W": 0.0,
+}
+
+
+def get_level_score(level, max_score):
+    return RUBRIC_LEVEL_RATIOS[level] * max_score
+
+
+def guess_level_from_score(score, max_score):
+    """Closest grade level for a numeric score, for prefilling a level
+    dropdown when the level itself was not stored."""
+    if score is None or not max_score:
+        return ""
+    ratio = score / max_score
+    return min(
+        RUBRIC_LEVEL_RATIOS, key=lambda lvl: abs(RUBRIC_LEVEL_RATIOS[lvl] - ratio)
+    )
+
 
 class RubricLevelExplanation(me.EmbeddedDocument):
     level = me.StringField(required=True)
@@ -252,6 +282,9 @@ def get_or_create_round_grade_rubric(round_grade):
 class CriterionScore(me.EmbeddedDocument):
     criterion_id = me.ObjectIdField(required=True)
     score = me.FloatField()
+    # Grade level picked (A-W) when the score came from a level dropdown,
+    # e.g. by a company supervisor; empty when a score was typed in.
+    level = me.StringField(default="")
     comment = me.StringField(default="")
 
 

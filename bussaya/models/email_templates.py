@@ -6,6 +6,7 @@ EMAIL_TEMPLATE_TYPE = [
     ("meeting_reminder", "Meeting Report Reminder (Student)"),
     ("report_reminder", "Report Reminder (Student)"),
     ("presentation_reminder", "Presentation Reminder (Student)"),
+    ("mentor_rubric_request", "Rubric Request (Company Supervisor)"),
 ]
 
 # Jinja variables available to each template type, shown to admins in the
@@ -42,6 +43,17 @@ EMAIL_TEMPLATE_VARIABLES = {
         "round_display",
         "deadline",
         "days_before",
+        "link",
+    ],
+    "mentor_rubric_request": [
+        "mentor_name",
+        "student_name",
+        "student_name_th",
+        "student_id",
+        "organization_name",
+        "class_name",
+        "round_display",
+        "deadline",
         "link",
     ],
 }
@@ -109,6 +121,33 @@ DEFAULT_EMAIL_TEMPLATES = {
             "{% if link %}\n{{ link }}\n{% endif %}"
         ),
     },
+    "mentor_rubric_request": {
+        "subject": (
+            "[Bussaya] แบบประเมินนักศึกษาสหกิจศึกษา / Cooperative education "
+            "evaluation: {{ student_name }}"
+        ),
+        "body": (
+            "เรียน {{ mentor_name }}\n"
+            "\n"
+            "ขอความกรุณาท่านประเมินผลการปฏิบัติงานสหกิจศึกษาของนักศึกษา "
+            "{{ student_name_th or student_name }} ({{ student_id }}) "
+            "รอบ {{ round_display }} ผ่านลิงก์ด้านล่าง "
+            "ลิงก์นี้ใช้สำหรับนักศึกษาคนนี้เท่านั้น และสามารถแก้ไขได้จนถึง {{ deadline }}\n"
+            "\n"
+            "{{ link }}\n"
+            "\n"
+            "----\n"
+            "\n"
+            "Dear {{ mentor_name }},\n"
+            "\n"
+            "Please evaluate the cooperative education performance of "
+            "{{ student_name }} ({{ student_id }}) for {{ round_display }} "
+            "using the link above. The link is for this student only, and you can "
+            "revise your evaluation until {{ deadline }}.\n"
+            "\n"
+            "{{ class_name }}{% if organization_name %} - {{ organization_name }}{% endif %}\n"
+        ),
+    },
 }
 
 # Placeholder values used when an admin sends a test email, so a template can
@@ -122,6 +161,10 @@ EMAIL_TEMPLATE_SAMPLE_CONTEXT = {
     "days_before": 2,
     "pending_count": 3,
     "link": "",
+    "mentor_name": "Sample Supervisor",
+    "student_name_th": "นักศึกษา ตัวอย่าง",
+    "student_id": "6510110000",
+    "organization_name": "Sample Company",
 }
 
 
