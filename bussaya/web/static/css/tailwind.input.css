@@ -42,3 +42,11 @@
   --color-error: var(--color-error);
   --color-error-content: var(--color-error-content);
 }
+
+/* Rubric language switch (see templates/base/rubric-lang.html.j2 and
+   js/rubric-lang.js). <html data-rubric-lang="th"> shows the Thai rubric text,
+   anything else shows English. */
+html:not([data-rubric-lang="th"]) .rubric-th,
+html[data-rubric-lang="th"] .rubric-en {
+  display: none !important;
+}

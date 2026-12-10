@@ -1,6 +1,7 @@
 {% extends '/admin/classes/index.html.j2' %}
 {% import '/base/error-handler.html.j2' as eh %}
 {% import '/base/html-renderer.html.j2' as renderer %}
+{% import '/base/rubric-lang.html.j2' as rubric_lang %}
 {% import '/navbar/class-navbar.html.j2' as renderer_navbar %}
 {% import '/admin/round_grades/admin-grade-menu-toolbars.html.j2' as render_toolbars %}
 
@@ -36,6 +37,7 @@
     Rubric & Criteria Level Explanations (Total Max Score: {{ round_grade_rubric.get_total_max_score() }} / 100 pts)
   </div>
   <div class="collapse-content">
+    <div class="flex justify-end mb-2">{{ rubric_lang.toggle() }}</div>
     <div class="overflow-x-auto">
       <table class="table table-sm border">
         <thead>
@@ -51,8 +53,7 @@
           <tr>
             <td class="font-semibold">
               {{ criterion.name }}
-              <div class="text-xs font-normal opacity-70">{{ criterion.description }}</div>
-              {% if criterion.description_th %}<div class="text-xs font-normal opacity-70">{{ criterion.description_th }}</div>{% endif %}
+              {{ rubric_lang.text(criterion.description, criterion.description_th, class_='text-xs font-normal opacity-70') }}
             </td>
             <td class="font-semibold">{{ criterion.max_score }}</td>
             <td>
@@ -74,7 +75,7 @@
                 {% for lvl in ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"] %}
                   <div class="border rounded p-1 bg-base-100" title="{{ criterion.get_level_explanation_bilingual(lvl) }}">
                     <span class="font-bold text-primary">{{ lvl }}:</span>
-                    <span class="truncate block opacity-80">{{ criterion.get_level_explanation(lvl) or '-' }}</span>
+                    {{ rubric_lang.text(criterion.get_level_explanation(lvl), criterion.get_level_explanation_th(lvl), tag='span', class_='truncate block opacity-80', empty='-') }}
                   </div>
                 {% endfor %}
               </div>
@@ -108,13 +109,12 @@
                           <div tabindex="0" class="dropdown-content z-[1] card card-compact w-72 p-2 shadow bg-base-100 text-base-content border">
                             <div class="card-body">
                               <h4 class="card-title text-xs font-bold">{{ criterion.name }} Level Explanations</h4>
-                              <p class="text-xs opacity-70 mb-1">{{ criterion.description }}</p>
-                              {% if criterion.description_th %}<p class="text-xs opacity-70 mb-1">{{ criterion.description_th }}</p>{% endif %}
+                              {{ rubric_lang.text(criterion.description, criterion.description_th, tag='p', class_='text-xs opacity-70 mb-1') }}
                               <div class="space-y-1 text-xs max-h-48 overflow-y-auto">
                                 {% for lvl in ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"] %}
                                   <div>
                                     <span class="font-bold text-primary">{{ lvl }}:</span>
-                                    {{ criterion.get_level_explanation(lvl) or '-' }}{% if criterion.get_level_explanation_th(lvl) %}<div class="opacity-70 mt-1">{{ criterion.get_level_explanation_th(lvl) }}</div>{% endif %}
+                                    {{ rubric_lang.text(criterion.get_level_explanation(lvl), criterion.get_level_explanation_th(lvl), tag='span', empty='-') }}
                                   </div>
                                 {% endfor %}
                               </div>

@@ -1,5 +1,6 @@
 {% extends '/classes/view-student.html.j2' %}
 {% import '/base/error-handler.html.j2' as eh %}
+{% import '/base/rubric-lang.html.j2' as rubric_lang %}
 
 {% block breadcrumbs %}
 <li><a href="{{ url_for('dashboard.index') }}">Classes</a></li>
@@ -171,9 +172,12 @@
                 {% set rubric_score = graded.get_rubric_score() %}
                 {% if rubric_score %}
                 <div class="mt-4">
-                    <div class="font-medium">
-                        {{ graded.get_grader().get_fullname() if graded.get_grader() else "Grader" }}
-                        - {{ graded.get_result_display() }}
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-medium">
+                            {{ graded.get_grader().get_fullname() if graded.get_grader() else "Grader" }}
+                            - {{ graded.get_result_display() }}
+                        </div>
+                        {{ rubric_lang.toggle() }}
                     </div>
                     <div class="overflow-x-auto">
                         <table class="table table-sm">
@@ -190,8 +194,7 @@
                                 <tr>
                                     <td>
                                       <div class="font-semibold">{{ criterion.name }}</div>
-                                      <div class="text-xs opacity-60">{{ criterion.description }}</div>
-                                      {% if criterion.description_th %}<div class="text-xs opacity-60">{{ criterion.description_th }}</div>{% endif %}
+                                      {{ rubric_lang.text(criterion.description, criterion.description_th, class_='text-xs opacity-60') }}
                                       <div class="collapse collapse-arrow bg-base-200 mt-1">
                                         <input type="checkbox" />
                                         <div class="collapse-title text-xs font-medium py-1 min-h-0">
@@ -202,7 +205,7 @@
                                             {% for lvl in ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"] %}
                                               <div class="border rounded p-1 bg-base-100">
                                                 <span class="font-bold text-primary">{{ lvl }}:</span>
-                                                {{ criterion.get_level_explanation(lvl) or '-' }}{% if criterion.get_level_explanation_th(lvl) %}<div class="opacity-70 mt-1">{{ criterion.get_level_explanation_th(lvl) }}</div>{% endif %}
+                                                {{ rubric_lang.text(criterion.get_level_explanation(lvl), criterion.get_level_explanation_th(lvl), tag='span', empty='-') }}
                                               </div>
                                             {% endfor %}
                                           </div>

@@ -1,6 +1,7 @@
 {% extends '/classes/index.html.j2' %}
 {% import '/base/project-material-renderer.html.j2' as project_material_renderer %}
 {% import '/base/signature-renderer.html.j2' as renderer_signature %}
+{% import '/base/rubric-lang.html.j2' as rubric_lang %}
 
 {% block breadcrumbs %}
 <li><a href="{{ url_for('dashboard.index') }}">Classes</a></li>
@@ -56,7 +57,10 @@
 {% if round_grade_rubrics %}
 <div class="card bg-base-100 shadow my-4">
 	<div class="card-body p-4">
-		<h2 class="text-2xl font-bold">Round Grades</h2>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h2 class="text-2xl font-bold">Round Grades</h2>
+			{{ rubric_lang.toggle() }}
+		</div>
 		<div class="divider"></div>
 		{% for entry in round_grade_rubrics %}
 		<div class="card bg-base-200 shadow-sm my-2">
@@ -82,8 +86,7 @@
 							<tr>
 								<td>
 									<div class="font-semibold">{{ criterion.name }}</div>
-									<div class="text-xs opacity-60">{{ criterion.description }}</div>
-									{% if criterion.description_th %}<div class="text-xs opacity-60">{{ criterion.description_th }}</div>{% endif %}
+									{{ rubric_lang.text(criterion.description, criterion.description_th, class_='text-xs opacity-60') }}
 								</td>
 								<td>{{ criterion.max_score }}</td>
 							</tr>

@@ -1,0 +1,22 @@
+{#- Rubric language switch. Pages showing rubric text render a toggle() and wrap
+    each English/Thai pair in text(); js/rubric-lang.js and the rubric rules in
+    css/tailwind.input.css then show one language at a time. -#}
+
+{% macro toggle(default='en') -%}
+<div class="join" data-rubric-lang-toggle data-default="{{ default }}" title="Rubric language / ภาษาของเกณฑ์">
+  <button type="button" class="btn btn-xs join-item" data-lang="en" aria-pressed="{{ 'true' if default == 'en' else 'false' }}">EN</button>
+  <button type="button" class="btn btn-xs join-item" data-lang="th" aria-pressed="{{ 'true' if default == 'th' else 'false' }}">ไทย</button>
+</div>
+{%- endmacro %}
+
+{#- English and Thai versions of one piece of rubric text. When only one is
+    filled in it shows in both modes; when neither is, `empty` is shown. -#}
+{% macro text(en, th, tag='div', class_='', empty='') -%}
+{%- if en and th -%}
+<{{ tag }} class="rubric-en {{ class_ }}">{{ en }}</{{ tag }}><{{ tag }} class="rubric-th {{ class_ }}" lang="th">{{ th }}</{{ tag }}>
+{%- elif en or th -%}
+<{{ tag }} class="{{ class_ }}"{% if not en %} lang="th"{% endif %}>{{ en or th }}</{{ tag }}>
+{%- elif empty -%}
+<{{ tag }} class="{{ class_ }}">{{ empty }}</{{ tag }}>
+{%- endif -%}
+{%- endmacro %}
