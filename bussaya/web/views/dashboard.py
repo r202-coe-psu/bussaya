@@ -148,6 +148,42 @@ def group_projects_by_class_type(projects, sort_key):
     ]
 
 
+def group_projects_by_class(projects, sort_key):
+    """Split projects into one group per open class (the class each
+    project's students are currently enrolled in), ordered like
+    models.classes.TYPE_CHOICE and then by class name; projects with no open
+    class come last."""
+
+    type_order = [choice[0] for choice in models.classes.TYPE_CHOICE]
+
+    groups = {}
+    for project in projects:
+        class_ = project.get_opened_class()
+        key = str(class_.id) if class_ else None
+        group = groups.setdefault(
+            key,
+            {
+                "class_": class_,
+                "type": class_.type if class_ else None,
+                "label": class_.name if class_ else "Other",
+                "projects": [],
+            },
+        )
+        group["projects"].append(project)
+
+    for group in groups.values():
+        group["projects"].sort(key=sort_key)
+
+    def order(group):
+        if not group["class_"]:
+            return (1, len(type_order), "")
+        type_ = group["type"]
+        type_rank = type_order.index(type_) if type_ in type_order else len(type_order)
+        return (0, type_rank, group["label"])
+
+    return sorted(groups.values(), key=order)
+
+
 def index_lecturer():
     now = datetime.date.today()
     opened_classes = models.Class.objects(
@@ -177,7 +213,7 @@ def index_lecturer():
     alumni_projects_count = alumni_projects_qs.count()
     alumni_project_tags = get_alumni_project_tags(alumni_projects_qs)
 
-    advisee_projects = group_projects_by_class_type(
+    advisee_projects = group_projects_by_class(
         advisee_projects,
         sort_key=lambda p: [s.username for s in p.students],
     )

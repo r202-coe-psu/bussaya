@@ -22,8 +22,22 @@
 <div class="card bg-base-100 shadow my-4">
   <div class="card-body p-4">
   {%- for group in advisee_groups %}
-  <h4 class="text-lg font-semibold">Advisee Project - {{ group.label }}</h4>
-  {{ render_current_project_table(group.projects, current_user) }}
+  {%- set icon = class_attributes.class_icons.get(group.type, {"icon": "folder", "color": "text-base-content"}) %}
+  <div class="rounded-box border border-primary/30 border-l-4 border-l-primary bg-primary/5 p-3 mb-4">
+    <div class="flex flex-wrap items-center gap-2 mb-2">
+      <span class="badge badge-primary gap-1"><i class="fa-solid fa-user-graduate"></i> Advisee</span>
+      <h4 class="text-lg font-semibold flex items-center gap-2">
+        <i class="fa-solid fa-{{ icon['icon'] }} {{ icon['color'] }}"></i>
+        {% if group.class_ %}
+          <a class="link link-hover" href="{{ url_for('classes.view', class_id=group.class_.id) }}">{{ group.label }}</a>
+        {% else %}
+          {{ group.label }}
+        {% endif %}
+      </h4>
+      <span class="badge badge-outline">{{ group.projects|length }} project{{ 's' if group.projects|length != 1 else '' }}</span>
+    </div>
+    {{ render_current_project_table(group.projects, current_user) }}
+  </div>
   {%- endfor %}
   {%- for group in committee_groups %}
   <h4 class="text-lg font-semibold">Examination Project - {{ group.label }}</h4>
