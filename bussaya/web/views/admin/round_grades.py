@@ -177,6 +177,28 @@ def get_criterion_scores_map(student_grade):
     return {str(cs.criterion_id): cs.score for cs in rubric_score.criterion_scores}
 
 
+def get_criterion_levels_map(student_grade, round_grade_rubric):
+    """{criterion_id: level} as saved, or the closest level to a typed-in
+    score when no level was stored."""
+    rubric_score = models.RubricScore.objects(student_grade=student_grade).first()
+    if not rubric_score:
+        return {}
+
+    levels = {}
+    for cs in rubric_score.criterion_scores:
+        if cs.score is None:
+            continue
+        criterion = round_grade_rubric.get_criterion(str(cs.criterion_id))
+        levels[str(cs.criterion_id)] = cs.level or rubric_models.guess_level_from_score(
+            cs.score, criterion.max_score if criterion else 0
+        )
+    return levels
+
+
+def clean_level(level):
+    return level if level in rubric_models.RUBRIC_LEVEL_RATIOS else ""
+
+
 def get_final_grade_scale(user):
     """Minimum total-score percentage required for each final grade, derived
     from User.get_point_to_grade's own thresholds so this stays in sync with
@@ -843,14 +865,20 @@ def submit_mentor_grade(round_grade_id):
     if request.method == "GET" and round_grade_rubric:
         for s in student_grades:
             scores_map = get_criterion_scores_map(s)
+            levels_map = get_criterion_levels_map(s, round_grade_rubric)
             criterion_scores = [
-                {"criterion_id": str(c.id), "score": scores_map.get(str(c.id))}
+                {
+                    "criterion_id": str(c.id),
+                    "score": scores_map.get(str(c.id)),
+                    "level": levels_map.get(str(c.id), ""),
+                }
                 for c in round_grade_rubric.get_sorted_criteria()
             ]
             form.gradings.append_entry(
                 {
                     "student_id": str(s.student.id),
                     "criterion_scores": criterion_scores,
+                    "comment": s.comment,
                     "mentor_id": (
                         str(s.grader.mentor.id) if s.grader and s.grader.mentor else ""
                     ),
@@ -870,6 +898,8 @@ def submit_mentor_grade(round_grade_id):
             mentor_invitations=get_mentor_invitations(class_, student_grades),
             get_mentor_grading_link=get_mentor_grading_link,
             mentor_link_csrf_token=generate_csrf(),
+            final_grade_scale=get_final_grade_scale(user),
+            level_ratios=rubric_models.RUBRIC_LEVEL_RATIOS,
         )
 
     for grading in form.gradings.data:
@@ -892,9 +922,12 @@ def submit_mentor_grade(round_grade_id):
             continue
 
         student_grade.grader.mentor = mentor
-        save_rubric_score(
-            student_grade, round_grade_rubric, grading["criterion_scores"]
-        )
+        student_grade.comment = grading.get("comment") or ""
+        criterion_scores_data = [
+            {**entry, "level": clean_level(entry.get("level"))}
+            for entry in grading["criterion_scores"]
+        ]
+        save_rubric_score(student_grade, round_grade_rubric, criterion_scores_data)
         student_grade.updated_date = datetime.datetime.now()
 
         student_grade.save()
@@ -905,6 +938,87 @@ def submit_mentor_grade(round_grade_id):
             class_id=class_.id,
             round_grade_type=round_grade.type,
         )
+    )
+
+
+@module.route("/<round_grade_id>/submit-mentor-grade-one", methods=["POST"])
+@acl.roles_required("admin")
+def submit_mentor_grade_one(round_grade_id):
+    """Save one student's mentor, rubric levels/scores and comment from the
+    Grade popup on the mentor grading page, like submit_grade_one does for
+    lecturers."""
+    from flask_wtf.csrf import validate_csrf
+    from wtforms import ValidationError
+
+    round_grade = models.RoundGrade.objects.get(id=round_grade_id)
+    class_ = round_grade.class_
+    payload = request.get_json(silent=True) or {}
+
+    try:
+        validate_csrf(payload.get("csrf_token"))
+    except ValidationError:
+        return jsonify({"ok": False, "error": "Invalid CSRF token."}), 400
+
+    round_grade_rubric = rubric_models.get_or_create_round_grade_rubric(round_grade)
+    if not round_grade_rubric:
+        return jsonify({"ok": False, "error": "No active rubric."}), 400
+
+    student = models.User.objects(id=payload.get("student_id")).first()
+    if not student:
+        return jsonify({"ok": False, "error": "Student not found."}), 404
+
+    student_grade = models.StudentGrade.objects(
+        student=student,
+        class_=class_,
+        project=student.get_project(),
+        round_grade=round_grade,
+        grader__lecturer=None,
+    ).first()
+    if not student_grade:
+        return jsonify({"ok": False, "error": "Grading record not found."}), 404
+
+    mentor_id = payload.get("mentor_id")
+    if "mentor_id" in payload:
+        mentor = None
+        if mentor_id and mentor_id != "-":
+            mentor = models.Mentor.objects(id=mentor_id, status="active").first()
+            if not mentor:
+                return jsonify({"ok": False, "error": "Mentor not found."}), 404
+        student_grade.grader.mentor = mentor
+
+    criterion_scores_data = []
+    for entry in payload.get("criterion_scores", []):
+        score = entry.get("score")
+        try:
+            score = float(score) if score not in (None, "") else None
+        except (TypeError, ValueError):
+            score = None
+        criterion_scores_data.append(
+            {
+                "criterion_id": entry.get("criterion_id"),
+                "score": score,
+                "level": clean_level(entry.get("level")) if score is not None else "",
+            }
+        )
+
+    student_grade.comment = payload.get("comment") or ""
+    save_rubric_score(student_grade, round_grade_rubric, criterion_scores_data)
+    student_grade.updated_date = datetime.datetime.now()
+    student_grade.save()
+
+    scored = sum(1 for c in criterion_scores_data if c["score"] is not None)
+    actual_grade, caused = student.get_actual_grade(student_grade.round_grade)
+
+    return jsonify(
+        {
+            "ok": True,
+            "scored": scored,
+            "total": len(criterion_scores_data),
+            "result_display": student_grade.get_result_display(),
+            "average_grade": student.get_average_grade(student_grade.round_grade),
+            "actual_grade": actual_grade,
+            "caused": caused or [],
+        }
     )
 
 

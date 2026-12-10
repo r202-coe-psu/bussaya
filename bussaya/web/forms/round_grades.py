@@ -42,6 +42,9 @@ class RoundGradeForm(BaseRoundGradeForm):
 class CriterionScoreForm(Form):
     criterion_id = fields.HiddenField()
     score = fields.FloatField(validators=[validators.Optional()])
+    # Grade level (A-W) picked for the score; only the mentor grading page
+    # submits it, so a supervisor's level survives an admin save.
+    level = fields.HiddenField(validators=[validators.Optional()])
 
 
 class RubricGradingEntryForm(Form):

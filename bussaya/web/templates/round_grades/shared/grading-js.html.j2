@@ -217,7 +217,13 @@
 
     document.addEventListener("DOMContentLoaded", function() {
         document.querySelectorAll('.criterion-score-input').forEach(function(input) {
-            if (input.value !== "") {
+            if (input.value === "") return;
+            // A level saved with the score (mentor grading) wins over the one
+            // guessed from the score, e.g. W vs I which share a score of 0.
+            const select = input.closest('.criterion-row').querySelector('.grade-level-select');
+            if (select && select.value) {
+                refreshGradingStatus(input);
+            } else {
                 onScoreInputChange(input);
             }
         });
@@ -236,9 +242,11 @@
         dialog.querySelectorAll('.criterion-row').forEach(function(row) {
             const idInput = row.querySelector('.criterion-id-input');
             const scoreInput = row.querySelector('.criterion-score-input');
+            const levelSelect = row.querySelector('.grade-level-select');
             criterionScores.push({
                 criterion_id: idInput ? idInput.value : null,
-                score: scoreInput && scoreInput.value !== "" ? scoreInput.value : null
+                score: scoreInput && scoreInput.value !== "" ? scoreInput.value : null,
+                level: levelSelect ? levelSelect.value : ""
             });
         });
 
@@ -251,15 +259,22 @@
             statusMsg.className = "grading-save-status text-xs opacity-70 mr-auto";
         }
 
+        const payload = {
+            csrf_token: csrfInput ? csrfInput.value : "",
+            student_id: dialog.dataset.userId,
+            criterion_scores: criterionScores,
+            comment: comment
+        };
+        // Mentor grading: the mentor is picked in the student's table row.
+        if (dialog.dataset.mentorSelect) {
+            const mentorSelect = document.getElementById(dialog.dataset.mentorSelect);
+            if (mentorSelect) payload.mentor_id = mentorSelect.value;
+        }
+
         fetch(form.dataset.submitOneUrl, {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                csrf_token: csrfInput ? csrfInput.value : "",
-                student_id: dialog.dataset.userId,
-                criterion_scores: criterionScores,
-                comment: comment
-            })
+            body: JSON.stringify(payload)
         })
         .then(function(resp) { return resp.json(); })
         .then(function(data) {

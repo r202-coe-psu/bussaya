@@ -18,6 +18,11 @@
 {% endblock %}
 
 
+{% block additional_head %}
+{% include '/round_grades/shared/grading-style.html.j2' %}
+{% endblock %}
+
+
 {% block content %}
 
 {{ renderer_navbar.render_class_navbar(class_, current_user) }}
@@ -89,43 +94,25 @@
   </div>
 </div>
 
-<form method="POST" id="form-round_grade">
+<form method="POST" id="form-round_grade"
+    data-submit-one-url="{{ url_for('admin.round_grades.submit_mentor_grade_one', round_grade_id=round_grade.id) }}">
     {{ form.csrf_token }}
     <div class="pt-4">
-        <div class="overflow-x-auto">
-        <table class="table table-zebra">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <div class="text-xs opacity-70">
+            <i class="fa-solid fa-circle-info"></i> Choose the student's mentor, then click "Grade" to enter the mentor's rubric levels.
+            "Save" in the popup saves that student; the Save button below saves every row.
+          </div>
+          {{ rubric_lang.toggle() }}
+        </div>
+        <div class="overflow-x-auto border border-base-200 rounded-box">
+        <table class="table table-zebra table-sm">
             <thead>
                 <tr>
                     <th></th>
-		                <th>Student</th>
+                    <th>Student</th>
                     <th>Mentor</th>
-                    {% for criterion in round_grade_rubric.get_sorted_criteria() %}
-                    <th>
-                      <div>
-                        <span>{{ criterion.name }}</span>
-                        <div class="dropdown dropdown-bottom dropdown-end inline-block">
-                          <label tabindex="0" class="btn btn-ghost btn-xs text-info p-0 min-h-0 h-auto cursor-pointer" title="View Grade Level Explanations">
-                            <i class="fa-solid fa-circle-info"></i>
-                          </label>
-                          <div tabindex="0" class="dropdown-content z-[1] card card-compact w-72 p-2 shadow bg-base-100 text-base-content border">
-                            <div class="card-body">
-                              <h4 class="card-title text-xs font-bold">{{ criterion.name }} Level Explanations</h4>
-                              {{ rubric_lang.text(criterion.description, criterion.description_th, tag='p', class_='text-xs opacity-70 mb-1') }}
-                              <div class="space-y-1 text-xs max-h-48 overflow-y-auto">
-                                {% for lvl in ["A", "B+", "B", "C+", "C", "D+", "D", "E", "I", "W"] %}
-                                  <div>
-                                    <span class="font-bold text-primary">{{ lvl }}:</span>
-                                    {{ rubric_lang.text(criterion.get_level_explanation(lvl), criterion.get_level_explanation_th(lvl), tag='span', empty='-') }}
-                                  </div>
-                                {% endfor %}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <span class="opacity-60 text-xs">/ {{ criterion.max_score }}</span>
-                    </th>
-                    {% endfor %}
+                    <th>Grade Entry</th>
                     <th>This Grade</th>
                     <th>Average Grade</th>
                     <th>Final Grade</th>
@@ -265,41 +252,189 @@
                         </form>
                       </dialog>
                     </td>
-                    <td>
-                        {% set grading = form.gradings[loop.index - 1] %}
-                        <div id="{{ grading.id }}" style="width: auto">
-                            {{ grading.mentor_id(class_="select w-full") }}
-                        </div>
+                    {% set grading = form.gradings[loop.index - 1] %}
+                    <td class="min-w-[14rem]">
+                        {{ grading.mentor_id(class_="select select-sm w-full", id="mentor_select_" ~ student_grade.id) }}
                     </td>
                     {{ grading.student_id }}
+                    {% set ns = namespace(scored=0) %}
                     {% for criterion_score in grading.criterion_scores %}
-                    {% set criterion = round_grade_rubric.get_sorted_criteria()[loop.index0] %}
-                    <td>
-                        {{ criterion_score.criterion_id }}
-                        <div class="flex flex-col items-center gap-1">
-                          <select class="select select-bordered select-xs w-28 grade-level-select"
-                                  data-max-score="{{ criterion.max_score }}"
-                                  onchange="onGradeLevelChange(this)">
-                            <option value="">Select Level</option>
-                            <option value="A" data-ratio="1.0" title="{{ criterion.get_level_explanation_bilingual('A') }}">A (100%)</option>
-                            <option value="B+" data-ratio="0.875" title="{{ criterion.get_level_explanation_bilingual('B+') }}">B+ (87.5%)</option>
-                            <option value="B" data-ratio="0.75" title="{{ criterion.get_level_explanation_bilingual('B') }}">B (75%)</option>
-                            <option value="C+" data-ratio="0.625" title="{{ criterion.get_level_explanation_bilingual('C+') }}">C+ (62.5%)</option>
-                            <option value="C" data-ratio="0.50" title="{{ criterion.get_level_explanation_bilingual('C') }}">C (50%)</option>
-                            <option value="D+" data-ratio="0.375" title="{{ criterion.get_level_explanation_bilingual('D+') }}">D+ (37.5%)</option>
-                            <option value="D" data-ratio="0.25" title="{{ criterion.get_level_explanation_bilingual('D') }}">D (25%)</option>
-                            <option value="E" data-ratio="0.125" title="{{ criterion.get_level_explanation_bilingual('E') }}">E (12.5%)</option>
-                            <option value="I" data-ratio="0.0" title="{{ criterion.get_level_explanation_bilingual('I') }}">I (0%)</option>
-                            <option value="W" data-ratio="0.0" title="{{ criterion.get_level_explanation_bilingual('W') }}">W (0%)</option>
-                          </select>
-                          {{ criterion_score.score(class_="input input-sm input-bordered w-20 text-center criterion-score-input", oninput="onScoreInputChange(this)", placeholder="Score") }}
-                        </div>
-                    </td>
+                      {% if criterion_score.score.data is not none %}
+                        {% set ns.scored = ns.scored + 1 %}
+                      {% endif %}
                     {% endfor %}
-                    <td><span class="badge">{{ student_grade.get_result_display() }}</span></td>
-                    <td>{{ student.get_average_grade(student_grade.round_grade) }}</td>
+                    {% set total_criteria = grading.criterion_scores|length %}
+                    <td class="text-center">
+                      <button type="button" class="btn btn-sm btn-primary gap-1"
+                              onclick="openGradingModal('{{ student_grade.id }}')">
+                        <i class="fa-solid fa-pen-to-square"></i> Grade
+                      </button>
+                      <div class="mt-1" id="grading_status_{{ student_grade.id }}">
+                        <span class="badge badge-sm {{ 'badge-success' if ns.scored == total_criteria and total_criteria > 0 else 'badge-warning' }}">
+                          {{ ns.scored }}/{{ total_criteria }} scored
+                        </span>
+                      </div>
+
+                      <dialog id="grading_modal_{{ student_grade.id }}" class="modal"
+                              data-user-id="{{ student.id }}"
+                              data-mentor-select="mentor_select_{{ student_grade.id }}"
+                              onclick="if (event.target === this) this.close()">
+                        <div class="modal-box max-w-[50vw] w-full text-left">
+                          <button type="button" class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
+                                  onclick="this.closest('dialog').close()">✕</button>
+                          <div class="flex flex-wrap items-start justify-between gap-2 pr-8">
+                            <div>
+                              <h3 class="font-bold text-lg text-primary flex items-center gap-2">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                                Mentor Rubric Scoring &mdash; {{ student.first_name }} {{ student.last_name }}
+                              </h3>
+                              <p class="text-xs opacity-70 font-mono mb-2">{{ student.username }}</p>
+                            </div>
+                            {{ rubric_lang.toggle() }}
+                          </div>
+
+                          <div class="overall-grade-prompt hidden alert alert-info mb-3 flex-col xl:flex-row xl:items-center gap-3">
+                            <div class="flex-1">
+                              <div class="font-semibold"><i class="fa-solid fa-wand-magic-sparkles"></i> No mentor grade entered yet</div>
+                              <div class="text-xs opacity-80">Pick an overall grade to pre-fill every rubric criterion at that level. You can still adjust individual criteria afterward.</div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                              <select class="select select-bordered select-sm overall-grade-select min-w-[11rem]">
+                                <option value="">Select overall grade&hellip;</option>
+                                {% for lvl in ["A", "B+", "B", "C+", "C", "D+", "D", "E"] %}
+                                <option value="{{ lvl }}">{{ lvl }}</option>
+                                {% endfor %}
+                              </select>
+                              <button type="button" class="btn btn-sm btn-primary" onclick="applyOverallGrade(this)">Apply to All</button>
+                              <button type="button" class="btn btn-sm btn-ghost" onclick="dismissOverallGradePrompt(this)">Skip</button>
+                            </div>
+                          </div>
+
+                          <div class="flex flex-col md:flex-row gap-4">
+                            <div class="space-y-3 flex-1 md:max-h-[65vh] md:overflow-y-auto pr-1">
+                              {% for criterion_score in grading.criterion_scores %}
+                              {% set criterion = round_grade_rubric.get_sorted_criteria()[loop.index0] %}
+                              {% set saved_level = criterion_score.level.data or '' %}
+                              <div class="border rounded-box p-3 criterion-row">
+                                {{ criterion_score.criterion_id(class_="criterion-id-input") }}
+                                <div class="flex items-center justify-between mb-2 gap-2">
+                                  <div>
+                                    <span class="font-semibold">{{ criterion.name }}</span>
+                                    <span class="opacity-60 text-xs">/ {{ criterion.max_score }}</span>
+                                  </div>
+                                  <div class="dropdown dropdown-bottom dropdown-end">
+                                    <label tabindex="0" class="btn btn-ghost btn-xs text-info p-0 min-h-0 h-auto cursor-pointer" title="View Grade Level Explanations">
+                                      <i class="fa-solid fa-circle-info"></i>
+                                    </label>
+                                    <div tabindex="0" class="dropdown-content z-[1] card card-compact w-72 p-2 shadow bg-base-100 text-base-content border">
+                                      <div class="card-body">
+                                        <h4 class="card-title text-xs font-bold">{{ criterion.name }} Level Explanations</h4>
+                                        {{ rubric_lang.text(criterion.description, criterion.description_th, tag='p', class_='text-xs opacity-70 mb-1') }}
+                                        <div class="space-y-1 text-xs max-h-48 overflow-y-auto">
+                                          {% for lvl in level_ratios %}
+                                            <div>
+                                              <span class="font-bold text-primary">{{ lvl }}:</span>
+                                              {{ rubric_lang.text(criterion.get_level_explanation(lvl), criterion.get_level_explanation_th(lvl), tag='span', empty='-') }}
+                                            </div>
+                                          {% endfor %}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                  <select class="select select-bordered select-sm flex-1 grade-level-select"
+                                          name="{{ criterion_score.level.name }}"
+                                          data-max-score="{{ criterion.max_score }}"
+                                          onchange="onGradeLevelChange(this)">
+                                    <option value="">Select Level</option>
+                                    {% for lvl, ratio in level_ratios.items() %}
+                                    <option value="{{ lvl }}" data-ratio="{{ ratio }}" title="{{ criterion.get_level_explanation_bilingual(lvl) }}"
+                                            {% if saved_level == lvl %}selected{% endif %}>{{ lvl }} ({{ '%.2f'|format(criterion.max_score * ratio) }})</option>
+                                    {% endfor %}
+                                  </select>
+                                  {{ criterion_score.score(class_="input input-sm input-bordered w-20 text-center criterion-score-input", oninput="onScoreInputChange(this)", placeholder="Score") }}
+                                </div>
+                              </div>
+                              {% endfor %}
+                            </div>
+
+                            <div class="live-grade-panel md:w-[40%] shrink-0 bg-base-200 rounded-box p-4 h-fit md:sticky md:top-0 space-y-3">
+                              <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-medium text-xs opacity-70">Report:</span>
+                                {% if student_report %}
+                                  <a href="{{ url_for('submissions.download', progress_report_id=student_report.id, filename=student_report.file.filename) }}"
+                                     target="_blank" class="btn btn-xs btn-outline btn-error">
+                                    <i class="fa-solid fa-file-pdf"></i> PDF
+                                  </a>
+                                {% else %}
+                                  <span class="badge badge-ghost text-xs opacity-50">Not Submitted</span>
+                                {% endif %}
+
+                                <span class="font-medium text-xs opacity-70 ml-2">Slide:</span>
+                                {% if student_presentation %}
+                                  <a href="{{ url_for('submissions.download', progress_report_id=student_presentation.id, filename=student_presentation.file.filename) }}"
+                                     target="_blank" class="btn btn-xs btn-outline btn-warning">
+                                    <i class="fa-solid fa-file-powerpoint"></i> PPT
+                                  </a>
+                                {% else %}
+                                  <span class="badge badge-ghost text-xs opacity-50">Not Submitted</span>
+                                {% endif %}
+                              </div>
+
+                              <div class="divider my-0"></div>
+
+                              <div class="font-semibold text-primary flex items-center gap-2">
+                                <i class="fa-solid fa-calculator"></i> Live Grade Calculation
+                              </div>
+
+                              <div class="grid grid-cols-3 gap-2">
+                                <div class="bg-base-100 rounded-box p-3 text-center">
+                                  <div class="text-xs opacity-60">Criteria Scored</div>
+                                  <div class="font-mono font-bold text-lg live-scored-count">0 / 0</div>
+                                </div>
+                                <div class="bg-base-100 rounded-box p-3 text-center">
+                                  <div class="text-xs opacity-60">Score</div>
+                                  <div class="font-mono font-bold text-lg live-score-sum">0.00 / 0.00</div>
+                                </div>
+                                <div class="bg-base-100 rounded-box p-3 text-center">
+                                  <div class="text-xs opacity-60">Percentage</div>
+                                  <div class="font-mono font-bold text-lg live-percentage">0.00%</div>
+                                </div>
+                              </div>
+
+                              <progress class="progress progress-primary w-full live-progress" value="0" max="100"></progress>
+
+                              <div class="divider my-0"></div>
+
+                              <div class="flex flex-col items-center gap-2 py-1">
+                                <span class="text-sm font-semibold opacity-70">Projected Grade</span>
+                                <span class="badge badge-xl badge-ghost font-bold text-2xl px-10 py-6 live-projected-grade">-</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div class="mt-4">
+                            <label class="text-xs font-semibold opacity-70 mb-1 flex items-center gap-1">
+                              <i class="fa-solid fa-comment-dots"></i> Mentor's Comment
+                            </label>
+                            {{ grading.comment(class_="textarea textarea-bordered w-full text-sm student-comment-input", rows="2", placeholder="Optional comment from the mentor…") }}
+                          </div>
+
+                          <div class="modal-action items-center">
+                            <span class="grading-save-status text-xs opacity-70 mr-auto"></span>
+                            <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Close</button>
+                            <button type="button" class="btn btn-primary btn-sm gap-1" onclick="saveGrading(this)">
+                              <i class="fa-solid fa-floppy-disk"></i> Save
+                            </button>
+                          </div>
+                        </div>
+                      </dialog>
+                    </td>
+                    <td><span class="badge" id="this_grade_{{ student_grade.id }}" style="{{ student_grade.get_result_display()|grade_style }}">{{ student_grade.get_result_display() }}</span></td>
+                    <td><span class="badge" id="average_grade_{{ student_grade.id }}" style="{{ student.get_average_grade(student_grade.round_grade)|grade_style }}">{{ student.get_average_grade(student_grade.round_grade) }}</span></td>
                     {% set actual_grade, caused = student.get_actual_grade(student_grade.round_grade) %}
-                    <td>
+                    <td id="final_grade_{{ student_grade.id }}" style="{{ actual_grade|grade_style }}">
                       {% if not caused %}
                         {{ actual_grade }}
                       {% else %}
@@ -422,59 +557,5 @@
 
 
 {% block additional_js %}
-<script type="text/javascript">
-    function accordion_show_hide(show_hide_id) {
-        document.getElementById(show_hide_id + " content").classList.toggle('hidden')
-
-        if (document.getElementById(show_hide_id).textContent.trim() == "Hide") {
-            document.getElementById(show_hide_id).innerHTML = "See More"
-        } else {
-            document.getElementById(show_hide_id).innerHTML = "Hide"
-        }
-    }
-
-    function onGradeLevelChange(selectElem) {
-        const option = selectElem.options[selectElem.selectedIndex];
-        const ratioStr = option ? option.getAttribute('data-ratio') : null;
-        if (ratioStr === null || ratioStr === "") return;
-        const ratio = parseFloat(ratioStr);
-        const maxScore = parseFloat(selectElem.getAttribute('data-max-score'));
-        const container = selectElem.closest('td');
-        const input = container.querySelector('.criterion-score-input');
-        if (!isNaN(ratio) && !isNaN(maxScore) && input) {
-            const calculatedScore = Math.round((ratio * maxScore) * 100) / 100;
-            input.value = calculatedScore;
-        }
-    }
-
-    function onScoreInputChange(inputElem) {
-        const container = inputElem.closest('td');
-        const selectElem = container.querySelector('.grade-level-select');
-        if (!selectElem) return;
-        const score = parseFloat(inputElem.value);
-        const maxScore = parseFloat(selectElem.getAttribute('data-max-score'));
-        if (isNaN(score) || isNaN(maxScore) || maxScore === 0) {
-            selectElem.value = "";
-            return;
-        }
-        const ratio = score / maxScore;
-        if (ratio >= 0.9375) selectElem.value = "A";
-        else if (ratio >= 0.8125) selectElem.value = "B+";
-        else if (ratio >= 0.6875) selectElem.value = "B";
-        else if (ratio >= 0.5625) selectElem.value = "C+";
-        else if (ratio >= 0.4375) selectElem.value = "C";
-        else if (ratio >= 0.3125) selectElem.value = "D+";
-        else if (ratio >= 0.1875) selectElem.value = "D";
-        else if (ratio > 0) selectElem.value = "E";
-        else selectElem.value = "I";
-    }
-
-    document.addEventListener("DOMContentLoaded", function() {
-        document.querySelectorAll('.criterion-score-input').forEach(function(input) {
-            if (input.value !== "") {
-                onScoreInputChange(input);
-            }
-        });
-    });
-</script>
+{% include '/round_grades/shared/grading-js.html.j2' %}
 {% endblock additional_js %}
