@@ -209,13 +209,17 @@ def index_lecturer():
     pending_meeting_reports_count = len(pending_meeting_reports)
     pending_meeting_reports = pending_meeting_reports[:10]
 
+    # Only students enrolled in a currently open class: a project qualifies
+    # above when any one of its students is, so its other members may not be.
+    open_student_ids = set(student_ids)
     plo_students = set()
-    for group in advisee_projects:
+    for group in advisee_projects + committee_projects:
         for project in group["projects"]:
-            plo_students.update(project.students)
-    for group in committee_projects:
-        for project in group["projects"]:
-            plo_students.update(project.students)
+            plo_students.update(
+                student
+                for student in project.students
+                if getattr(student, "username", None) in open_student_ids
+            )
     average_plo_achievement = get_average_plo_achievement(plo_students)
 
     return render_template(
