@@ -288,6 +288,7 @@ def view(round_grade_type):
     )
 
     round_grade_rubric = rubric_models.get_or_create_round_grade_rubric(round_grade)
+    mentor_grades = get_mentor_grades(round_grade)
 
     return render_template(
         "/admin/round_grades/view.html.j2",
@@ -298,7 +299,45 @@ def view(round_grade_type):
         final_grade_scale=get_final_grade_scale(current_user._get_current_object()),
         round_grade_type=round_grade_type,
         student_grades=student_grades,
+        mentor_grades=mentor_grades,
+        show_mentor_grades=bool(mentor_grades)
+        or class_.type in models.mentor_gradings.MENTOR_GRADING_CLASS_TYPES,
     )
+
+
+def get_mentor_grades(round_grade):
+    """{student_id: [{"result", "mentor_name", "organization_name", "percentage"}]}
+    for the grades company supervisors gave in one round, so admin pages can
+    show them beside their own. Grades whose student is gone are skipped."""
+    mentor_grades = {}
+    for student_grade in models.StudentGrade.objects(
+        round_grade=round_grade, grader__mentor__ne=None, grader__lecturer=None
+    ):
+        try:
+            student_id = str(student_grade.student.id)
+        except (me.DoesNotExist, AttributeError):
+            continue
+
+        try:
+            mentor = student_grade.grader.mentor
+            mentor_name = mentor.name
+        except (me.DoesNotExist, AttributeError):
+            mentor, mentor_name = None, "(deleted mentor)"
+        try:
+            organization_name = mentor.organization.name if mentor else ""
+        except (me.DoesNotExist, AttributeError):
+            organization_name = ""
+
+        rubric_score = student_grade.get_rubric_score()
+        mentor_grades.setdefault(student_id, []).append(
+            {
+                "result": student_grade.result,
+                "mentor_name": mentor_name,
+                "organization_name": organization_name,
+                "percentage": rubric_score.get_percentage() if rubric_score else None,
+            }
+        )
+    return mentor_grades
 
 
 @module.route("/<round_grade_type>/approve_report")

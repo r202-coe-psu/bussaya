@@ -223,6 +223,7 @@
                                     <span class="flex items-center gap-1">
                                       {% if sg.get_grader() %}
                                         {{ sg.get_grader().get_fullname() or sg.get_grader().get_full_name() }}
+                                        {{ mentor_info.grader_org(sg) }}
                                         {% if sg.get_grader() in student.get_project().advisors %}
                                           <i class="fa-solid fa-star text-error" title="Advisor"></i>
                                         {% elif sg.grader.mentor %}
@@ -362,6 +363,9 @@
             <td>
               {% if mentor %}
                 {{ mentor.name }}
+                {% if mentor.organization and mentor.organization.name %}
+                <div class="text-xs"><i class="fa-solid fa-building opacity-60"></i> {{ mentor.organization.name }}</div>
+                {% endif %}
                 <div class="text-xs {{ 'opacity-70' if mentor.email else 'text-error' }}">{{ mentor.email or 'No email address' }}</div>
               {% else %}
                 <span class="opacity-60">Not assigned</span>

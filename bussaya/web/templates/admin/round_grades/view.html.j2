@@ -123,6 +123,7 @@
                 <th>Meeting Report</th>
                 <th>Submissions</th>
                 <th>Given Grade</th>
+                {% if show_mentor_grades %}<th>Mentor Grade</th>{% endif %}
                 <th>Average Grade</th>
                 <th>Final Grade</th>
             </tr>
@@ -221,6 +222,7 @@
                                 <span class="flex items-center gap-1">
                                   {% if sg.get_grader() %}
                                     {{ sg.get_grader().get_fullname() or sg.get_grader().get_full_name() }}
+                                    {{ mentor_info.grader_org(sg) }}
                                     {% if sg.get_grader() in student.get_project().advisors %}
                                       <i class="fa-solid fa-star text-error" title="Advisor"></i>
                                     {% endif %}
@@ -295,6 +297,22 @@
                     {% endif %}
                 </td>
                 <td><span class="badge">{{ student_grade.get_result_display() }}</span></td>
+                {% if show_mentor_grades %}
+                <td class="min-w-[9rem]">
+                  {% for mentor_grade in mentor_grades.get(student.id|string, []) %}
+                    <div class="{{ 'mt-1' if not loop.first else '' }}">
+                      <span class="badge {{ 'badge-ghost' if mentor_grade.result == '-' else 'badge-secondary' }}">{{ mentor_grade.result }}</span>
+                      {% if mentor_grade.percentage is not none %}<span class="text-xs opacity-70">{{ '%.1f'|format(mentor_grade.percentage) }}%</span>{% endif %}
+                      <div class="text-xs opacity-70 truncate max-w-[12rem]" title="{{ mentor_grade.mentor_name }}">{{ mentor_grade.mentor_name }}</div>
+                      {% if mentor_grade.organization_name %}
+                      <div class="text-xs opacity-70 truncate max-w-[12rem]" title="{{ mentor_grade.organization_name }}"><i class="fa-solid fa-building"></i> {{ mentor_grade.organization_name }}</div>
+                      {% endif %}
+                    </div>
+                  {% else %}
+                    <span class="text-xs opacity-50">-</span>
+                  {% endfor %}
+                </td>
+                {% endif %}
                 <td>{{ student.get_average_grade(student_grade.round_grade) }}</td>
                 {% set actual_grade, caused = student.get_actual_grade(student_grade.round_grade) %}
                 <td>

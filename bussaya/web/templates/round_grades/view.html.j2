@@ -231,6 +231,7 @@
                                 <span class="flex items-center gap-1">
                                   {% if sg.get_grader() %}
                                     {{ sg.get_grader().get_fullname() or sg.get_grader().get_full_name() }}
+                                    {{ mentor_info.grader_org(sg) }}
                                     {% if sg.get_grader() in student.get_project().advisors %}
                                       <i class="fa-solid fa-star text-error" title="Advisor"></i>
                                     {% endif %}

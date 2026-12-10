@@ -39,3 +39,12 @@
 {%- endfor %}
 {%- endif %}
 {%- endmacro %}
+
+{#- Organization of a grade's grader when that grader is a company mentor,
+    shown beside the grader's name in Grader Breakdown lists. -#}
+{% macro grader_org(student_grade) -%}
+{%- set mentor = student_grade.grader.mentor if student_grade.grader else none -%}
+{%- if mentor and mentor.organization and mentor.organization.name -%}
+<span class="text-xs font-normal opacity-70 truncate max-w-[12rem]" title="{{ mentor.organization.name }}"><i class="fa-solid fa-building"></i> {{ mentor.organization.name }}</span>
+{%- endif -%}
+{%- endmacro %}
